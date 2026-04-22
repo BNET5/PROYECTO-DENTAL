@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+
+{% block title %}Detalle de Paciente | {{ object }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Detalle del Paciente</h2>
+    <div class="btn-group">
+        <a href="{% url 'paciente_list' %}" class="btn btn-outline-secondary">
+            <i class="bi bi-arrow-left"></i> Volver
+        </a>
+        <a href="{% url 'paciente_edit' object.id %}" class="btn btn-outline-primary">
+            <i class="bi bi-pencil"></i> Editar
+        </a>
+        <a href="{% url 'paciente_pdf' object.id %}" target="_blank" class="btn btn-outline-primary" title="Exportar ficha">
+            <i class="bi bi-file-pdf"></i> Ficha Médica
+        </a>
+        <a href="{% url 'consentimiento_pdf' object.id %}" target="_blank" class="btn btn-outline-info" title="Consentimiento">
+            <i class="bi bi-pencil-square"></i> Consentimiento
+        </a>
+        <form action="{% url 'paciente_delete' object.id %}" method="post" class="d-inline" onsubmit="return confirm('¿Estás seguro de que deseas eliminar a este paciente? Esta acción no se puede deshacer.');">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger">
+                <i class="bi bi-trash"></i> Eliminar
+            </button>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Resumen del Paciente -->
+    <div class="col-lg-4">
+        <div class="card p-4 text-center">
+            {% if object.foto %}
+                <img src="{{ object.foto.url }}" class="rounded-circle mx-auto mb-3" width="120" height="120" style="object-fit: cover;">
+            {% else %}
+                <div class="bg-light rounded-circle text-primary d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 120px; height: 120px;">
+                    <i class="bi bi-person fs-1"></i>
+                </div>
+            {% endif %}
+            <h4 class="fw-bold mb-1">{{ object.nombre }} {{ object.apellido }}</h4>
+            <p class="text-muted mb-3">CI: {{ object.ci }}</p>
+            <div class="d-grid gap-2">
+                <a href="{% url 'historia_redirect' object.id %}" class="btn btn-success">
+                    <i class="bi bi-journal-medical me-2"></i> Ver Historia Clínica
+                </a>
+                <button class="btn btn-outline-primary">
+                    <i class="bi bi-calendar-plus me-2"></i> Agendar Cita
+                </button>
+            </div>
+        </div>
+        
+        <div class="card p-4 mt-4">
+            <h6 class="fw-bold border-bottom pb-2 mb-3">Datos de Contacto</h6>
+            <p class="small mb-2"><strong>Teléfono:</strong> {{ object.telefono|default:"No registrado" }}</p>
+            <p class="small mb-2"><strong>Email:</strong> {{ object.email|default:"No registrado" }}</p>
+            <p class="small mb-2"><strong>Dirección:</strong> {{ object.direccion|default:"No registrado" }}</p>
+            <p class="small mb-0"><strong>Apoderado:</strong> {{ object.apoderado|default:"No requerido" }}</p>
+        </div>
+    </div>
+
+    <!-- Información Médica y Citas -->
+    <div class="col-lg-8">
+        <div class="card p-4 mb-4 border-start border-danger border-4 shadow-sm">
+            <h5 class="fw-bold text-danger mb-3"><i class="bi bi-exclamation-triangle me-2"></i> Alertas Médicas</h5>
+            <div class="row">
+                <div class="col-md-6">
+                    <h6 class="small fw-bold mb-1">Alergias</h6>
+                    <p class="small mb-0">{{ object.alergias|default:"Sin alergias reportadas" }}</p>
+                </div>
+                <div class="col-md-6">
+                    <h6 class="small fw-bold mb-1">Antecedentes Médicos</h6>
+                    <p class="small mb-0">{{ object.antecedentes_medicos|default:"Sin antecedentes médicos generales" }}</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4 mb-4">
+            <h5 class="fw-bold mb-4">Próximas Citas</h5>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Tratamiento</th>
+                            <th>Estado</th>
+                            <th>Acción</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cita in object.citas.all %}
+                        <tr>
+                            <td>{{ cita.fecha_hora|date:"d/m/Y H:i" }}</td>
+                            <td>{{ cita.tipo }}</td>
+                            <td><span class="badge bg-primary bg-opacity-10 text-primary">{{ cita.get_estado_display }}</span></td>
+                            <td><a href="{% url 'cita_detail' cita.id %}" class="btn btn-sm btn-link">Ver</a></td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" class="text-center py-4 text-muted small">No hay citas programadas</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card p-4">
+            <h5 class="fw-bold mb-4">Galería de Radiografías</h5>
+            <div class="row g-3">
+                {% for rad in object.radiografias.all %}
+                <div class="col-md-4">
+                    <div class="card h-100 overflow-hidden shadow-sm">
+                        <img src="{{ rad.imagen.url }}" class="card-img-top" style="height: 150px; object-fit: cover;">
+                        <div class="card-body p-2 text-center">
+                            <p class="small mb-1 fw-bold">{{ rad.get_tipo_display }}</p>
+                            <p class="small text-muted mb-2">{{ rad.fecha|date:"d/m/Y" }}</p>
+                            <div class="btn-group w-100">
+                                <a href="{% url 'radiografia_list' %}?q={{ object.ci }}" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <form action="{% url 'radiografia_delete' rad.id %}?next={{ request.path }}" method="post" class="d-inline" onsubmit="return confirm('¿Eliminar esta radiografía?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-center py-4 text-muted small">No hay radiografías asociadas</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

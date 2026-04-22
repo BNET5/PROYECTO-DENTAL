@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block title %}Historia Clínica | {{ historia.paciente }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="fw-bold mb-0">Historia Clínica: {{ historia.paciente }}</h2>
+        <p class="text-muted">CI: {{ historia.paciente.ci }} | Edad: {{ historia.paciente.edad }} años</p>
+    </div>
+    <div class="btn-group">
+        <button class="btn btn-outline-primary"><i class="bi bi-printer"></i> Imprimir</button>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newSessionModal"><i class="bi bi-plus-lg"></i> Nueva Sesión</button>
+    </div>
+</div>
+
+<!-- Modal Nueva Sesión -->
+<div class="modal fade" id="newSessionModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Registrar Nueva Sesión</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                        <form method="post">
+                            {% csrf_token %}
+                            <div class="mb-3">
+                                <label class="form-label">Procedimiento</label>
+                                <select id="procedimientoSelect" class="form-select mb-2">
+                                    <option value="">-- Seleccionar procedimiento estándar (opcional) --</option>
+                                    {% for proc in procedimientos_estandar %}
+                                    <option value="{{ proc.nombre }}" data-precio="{{ proc.precio_base }}">{{ proc.nombre }} (Bs. {{ proc.precio_base }})</option>
+                                    {% endfor %}
+                                    <option value="custom">Otro (Personalizado)</option>
+                                </select>
+                                <input type="text" name="procedimiento" id="procedimientoInput" class="form-control" placeholder="Ej. Extracción de pieza 14" required>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Descripción Detallada</label>
+                                <textarea name="descripcion" class="form-control" rows="3" required></textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Costo (Bs.)</label>
+                                <input type="number" step="0.01" name="costo" id="costoInput" class="form-control" required>
+                            </div>
+                            <div class="mt-3 d-grid">
+                                <button type="submit" class="btn btn-primary">Guardar Sesión</button>
+                            </div>
+                        </form>
+                    </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <!-- Sidebar Información -->
+    <div class="col-lg-3">
+        <div class="card p-3 mb-4">
+            <h6 class="fw-bold border-bottom pb-2 mb-3">Anamnesis</h6>
+            <div class="small">
+                <p><strong>Alergias:</strong> {{ historia.anamnesis.alergias_dentales|default:"Ninguna" }}</p>
+                <p><strong>Medicamentos:</strong> {{ historia.anamnesis.medicamentos|default:"Ninguno" }}</p>
+                <p><strong>Sistémicos:</strong> {{ historia.anamnesis.antecedentes_sistemicos|default:"Sin antecedentes" }}</p>
+            </div>
+            <button class="btn btn-sm btn-link p-0 text-start" data-bs-toggle="modal" data-bs-target="#editAnamnesisModal">Editar anamnesis</button>
+        </div>
+
+        <!-- Modal Editar Anamnesis -->
+        <div class="modal fade" id="editAnamnesisModal" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Editar Anamnesis</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+                    <div class="modal-body text-dark">
+                        <form method="post">
+                            {% csrf_token %}
+                            <input type="hidden" name="anamnesis_update" value="1">
+                            <div class="mb-3">
+                                <label class="form-label">Alergias dentales / Materiales</label>
+                                <textarea name="alergias_dentales" class="form-control" rows="2">{{ historia.anamnesis.alergias_dentales|default:"" }}</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Medicamentos en uso</label>
+                                <textarea name="medicamentos" class="form-control" rows="2">{{ historia.anamnesis.medicamentos|default:"" }}</textarea>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Antecedentes Sistémicos</label>
+                                <textarea name="antecedentes_sistemicos" class="form-control" rows="2">{{ historia.anamnesis.antecedentes_sistemicos|default:"" }}</textarea>
+                            </div>
+                            <div class="mt-3 d-grid">
+                                <button type="submit" class="btn btn-primary">Actualizar Anamnesis</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card p-3">
+            <h6 class="fw-bold border-bottom pb-2 mb-3">Planes de Tratamiento</h6>
+            {% for plan in historia.planes.all %}
+                <div class="mb-2 p-2 bg-light rounded small">
+                    <div class="d-flex justify-content-between">
+                        <strong>{{ plan.descripcion|truncatechars:30 }}</strong>
+                        <span class="badge bg-{{ plan.estado|lower }}">{{ plan.get_estado_display }}</span>
+                    </div>
+                </div>
+            {% empty %}
+                <p class="text-muted small">No hay planes activos</p>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="col-lg-9">
+        <div class="card p-4 mb-4 border-0 shadow-sm">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0 text-primary"><i class="bi bi-diagram-3 me-2"></i>Odontograma Dinámico</h5>
+                <div class="btn-group btn-group-sm shadow-sm" role="group">
+                    <button type="button" class="btn btn-outline-primary active" id="btn-adulto">Adulto</button>
+                    <button type="button" class="btn btn-outline-primary" id="btn-infantil">Infantil</button>
+                </div>
+            </div>
+            
+            <div class="odontogram-scroll-container overflow-auto py-4 bg-light rounded-3 mb-4">
+                <div id="odontogram-svg" class="mx-auto" style="min-width: 800px;"></div>
+            </div>
+            
+            <div class="odontogram-legend p-3 bg-white border rounded-3 mb-4">
+                <h6 class="small fw-bold text-muted mb-3">Selector de Estado y Cara</h6>
+                <div class="row g-3">
+                    <div class="col-md-7">
+                        <div class="d-flex flex-wrap gap-2" id="odontogram-controls">
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-sano" value="SANO" checked>
+                            <label class="btn btn-outline-secondary btn-sm rounded-pill" for="state-sano" title="Sano">Sano</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-caries" value="CARIES">
+                            <label class="btn btn-outline-danger btn-sm rounded-pill" for="state-caries" title="Caries">Caries</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-obturacion" value="OBTURACION">
+                            <label class="btn btn-outline-primary btn-sm rounded-pill" for="state-obturacion" title="Obturación">Obturación</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-conducto" value="TRATAMIENTO_CONDUCTO">
+                            <label class="btn btn-outline-success btn-sm rounded-pill" for="state-conducto" title="Conducto">Conducto</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-ausente" value="AUSENTE">
+                            <label class="btn btn-outline-dark btn-sm rounded-pill" for="state-ausente" title="Ausente">Ausente</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-corona" value="CORONA">
+                            <label class="btn btn-outline-warning btn-sm rounded-pill" for="state-corona" title="Corona">Corona</label>
+
+                            <input type="radio" class="btn-check" name="odonto-state" id="state-implante" value="IMPLANTE">
+                            <label class="btn btn-outline-info btn-sm rounded-pill" for="state-implante" title="Implante">Implante</label>
+                        </div>
+                    </div>
+                    <div class="col-md-5 border-start">
+                        <div class="d-flex align-items-center h-100 px-3">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" id="toggle-full-tooth">
+                                <label class="form-check-label small fw-bold" for="toggle-full-tooth">Afectar pieza completa</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card p-4">
+            <h5 class="fw-bold mb-4">Evolución Clínica</h5>
+            <div class="timeline">
+                {% for sesion in historia.sesiones.all %}
+                    <div class="border-start border-primary border-3 ps-3 mb-4">
+                        <div class="d-flex justify-content-between">
+                            <h6 class="fw-bold mb-1">{{ sesion.procedimiento }}</h6>
+                            <span class="text-muted small">{{ sesion.fecha|date:"d/m/Y" }}</span>
+                        </div>
+                        <p class="small mb-1">{{ sesion.descripcion }}</p>
+                        <div class="text-muted small">Costo: Bs. {{ sesion.costo }} | Dr. {{ sesion.odontologo.get_full_name }}</div>
+                    </div>
+                {% empty %}
+                    <p class="text-muted text-center py-4">No hay sesiones registradas</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function createTooth(id, x, y) {
+        const tooth = `
+            <g id="tooth-${id}" transform="translate(${x}, ${y})" class="tooth-group" style="cursor:pointer">
+                <text x="20" y="-10" font-size="12" font-weight="bold" text-anchor="middle" fill="#666">${id}</text>
+                <!-- Superior (V) -->
+                <polygon points="0,0 40,0 30,10 10,10" fill="white" stroke="#333" stroke-width="1" class="surface" data-surface="V" />
+                <!-- Inferior (L) -->
+                <polygon points="10,30 30,30 40,40 0,40" fill="white" stroke="#333" stroke-width="1" class="surface" data-surface="L" />
+                <!-- Izquierda (M/D) -->
+                <polygon points="0,0 10,10 10,30 0,40" fill="white" stroke="#333" stroke-width="1" class="surface" data-surface="M" />
+                <!-- Derecha (D/M) -->
+                <polygon points="40,0 40,40 30,30 30,10" fill="white" stroke="#333" stroke-width="1" class="surface" data-surface="D" />
+                <!-- Centro (O) -->
+                <rect x="10" y="10" width="20" height="20" fill="white" stroke="#333" stroke-width="1" class="surface" data-surface="O" />
+                <!-- Indicador Ausente (X) -->
+                <g class="ausente-mark" style="display:none; pointer-events:none">
+                    <line x1="0" y1="0" x2="40" y2="40" stroke="red" stroke-width="3" />
+                    <line x1="40" y1="0" x2="0" y2="40" stroke="red" stroke-width="3" />
+                </g>
+            </g>
+        `;
+        return tooth;
+    }
+
+    const container = document.getElementById('odontogram-svg');
+    const btnAdulto = document.getElementById('btn-adulto');
+    const btnInfantil = document.getElementById('btn-infantil');
+    const toggleFullTooth = document.getElementById('toggle-full-tooth');
+
+    function drawOdontogram(tipo = 'adulto') {
+        let svg = `<svg viewBox="0 0 850 280" width="100%" height="auto">`;
+        
+        if (tipo === 'adulto') {
+            // Superior
+            for(let i=0; i<8; i++) svg += createTooth(18-i, 40 + (i*45), 40);
+            for(let i=0; i<8; i++) svg += createTooth(21+i, 420 + (i*45), 40);
+            // Inferior
+            for(let i=0; i<8; i++) svg += createTooth(48-i, 40 + (i*45), 180);
+            for(let i=0; i<8; i++) svg += createTooth(31+i, 420 + (i*45), 180);
+        } else {
+            // Infantil
+            for(let i=0; i<5; i++) svg += createTooth(55-i, 175 + (i*45), 40);
+            for(let i=0; i<5; i++) svg += createTooth(61+i, 420 + (i*45), 40);
+            for(let i=0; i<5; i++) svg += createTooth(85-i, 175 + (i*45), 180);
+            for(let i=0; i<5; i++) svg += createTooth(71+i, 420 + (i*45), 180);
+        }
+        
+        svg += `</svg>`;
+        container.innerHTML = svg;
+        initOdontogramEvents();
+        loadInitialState();
+    }
+
+    function initOdontogramEvents() {
+        document.querySelectorAll('.surface').forEach(el => {
+            el.addEventListener('click', function() {
+                const toothId = this.parentElement.id.replace('tooth-', '');
+                const cara = toggleFullTooth.checked ? 'G' : this.dataset.surface;
+                const selectedState = document.querySelector('input[name="odonto-state"]:checked').value;
+                
+                updateToothState(toothId, cara, selectedState, this);
+            });
+        });
+    }
+
+    function updateToothState(toothId, cara, estado, element) {
+        const formData = new FormData();
+        formData.append('pieza', toothId);
+        formData.append('cara', cara);
+        formData.append('estado', estado);
+        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+        fetch(window.location.href, {
+            method: 'POST',
+            body: formData,
+            headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success') {
+                const toothGroup = document.getElementById(`tooth-${toothId}`);
+                if (cara === 'G') {
+                    toothGroup.querySelectorAll('.surface').forEach(s => s.setAttribute('fill', data.color));
+                } else {
+                    element.setAttribute('fill', data.color);
+                }
+                
+                // Mostrar/ocultar marca de ausente
+                const ausenteMark = toothGroup.querySelector('.ausente-mark');
+                ausenteMark.style.display = (estado === 'AUSENTE' || estado === 'EXTRACCION') ? 'block' : 'none';
+            }
+        });
+    }
+
+    function loadInitialState() {
+        const initialState = {{ odontograma_json|safe }};
+        Object.keys(initialState).forEach(pieza => {
+            const faces = initialState[pieza];
+            const toothGroup = document.getElementById(`tooth-${pieza}`);
+            if (!toothGroup) return;
+
+            Object.keys(faces).forEach(cara => {
+                const data = faces[cara];
+                if (cara === 'G') {
+                    toothGroup.querySelectorAll('.surface').forEach(s => s.setAttribute('fill', data.color));
+                } else {
+                    const surface = toothGroup.querySelector(`[data-surface="${cara}"]`);
+                    if (surface) surface.setAttribute('fill', data.color);
+                }
+                
+                if (data.estado === 'AUSENTE' || data.estado === 'EXTRACCION') {
+                    toothGroup.querySelector('.ausente-mark').style.display = 'block';
+                }
+            });
+        });
+    }
+
+    btnAdulto.addEventListener('click', () => {
+        btnAdulto.classList.add('active');
+        btnInfantil.classList.remove('active');
+        drawOdontogram('adulto');
+    });
+
+    btnInfantil.addEventListener('click', () => {
+        btnInfantil.classList.add('active');
+        btnAdulto.classList.remove('active');
+        drawOdontogram('infantil');
+    });
+
+    drawOdontogram('adulto');
+
+    // Manejo de Precios y Procedimientos
+    const procSelect = document.getElementById('procedimientoSelect');
+    const procInput = document.getElementById('procedimientoInput');
+    const costoInput = document.getElementById('costoInput');
+
+    if (procSelect) {
+        procSelect.addEventListener('change', function() {
+            const selectedOption = this.options[this.selectedIndex];
+            const precio = selectedOption.dataset.precio;
+            const nombre = this.value;
+
+            if (this.value === 'custom') {
+                procInput.value = '';
+                procInput.style.display = 'block';
+                costoInput.value = '';
+            } else if (this.value !== '') {
+                procInput.value = nombre;
+                procInput.style.display = 'none';
+                costoInput.value = precio;
+            } else {
+                procInput.style.display = 'block';
+            }
+        });
+    }
+</script>
+{% endblock %}

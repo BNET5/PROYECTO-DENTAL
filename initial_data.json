@@ -1,0 +1,88 @@
+[
+  {
+    "model": "accounts.customuser",
+    "pk": 1,
+    "fields": {
+      "username": "odontologo_principal",
+      "first_name": "Dr. Mario",
+      "last_name": "Valdivia",
+      "role": "ODONTOLOGO",
+      "is_staff": true,
+      "is_superuser": true,
+      "is_active": true
+    }
+  },
+  {
+    "model": "pacientes.paciente",
+    "pk": 1,
+    "fields": {
+      "ci": "1234567-LP",
+      "nombre": "Juan",
+      "apellido": "Pérez",
+      "fecha_nacimiento": "1990-05-15",
+      "sexo": "M",
+      "telefono": "70000001",
+      "email": "juanperez@mail.com",
+      "fecha_registro": "2026-04-14T10:00:00Z"
+    }
+  },
+  {
+    "model": "pacientes.paciente",
+    "pk": 2,
+    "fields": {
+      "ci": "7654321-LP",
+      "nombre": "María",
+      "apellido": "García",
+      "fecha_nacimiento": "1985-11-20",
+      "sexo": "F",
+      "telefono": "70000002",
+      "email": "mariagarcia@mail.com",
+      "fecha_registro": "2026-04-14T11:00:00Z"
+    }
+  },
+  {
+    "model": "historias.historiaclinica",
+    "pk": 1,
+    "fields": {
+      "paciente": 1,
+      "fecha_creacion": "2026-04-14T10:00:00Z",
+      "odontologo": 1,
+      "estado": "ACT",
+      "motivo_consulta": "Revision anual"
+    }
+  },
+  {
+    "model": "historias.sesiontratamiento",
+    "pk": 1,
+    "fields": {
+      "historia": 1,
+      "fecha": "2026-04-14T15:00:00Z",
+      "procedimiento": "Limpieza profunda",
+      "descripcion": "Se realiza tartrectomia y profilaxis dental",
+      "costo": "250.00",
+      "odontologo": 1
+    }
+  },
+  {
+    "model": "citas.cita",
+    "pk": 1,
+    "fields": {
+      "paciente": 1,
+      "odontologo": 1,
+      "fecha_hora": "2026-04-15T09:00:00Z",
+      "tipo": "Consulta General",
+      "estado": "PRO"
+    }
+  },
+  {
+    "model": "citas.cita",
+    "pk": 2,
+    "fields": {
+      "paciente": 2,
+      "odontologo": 1,
+      "fecha_hora": "2026-04-15T10:30:00Z",
+      "tipo": "Ortodoncia Control",
+      "estado": "PRO"
+    }
+  }
+]

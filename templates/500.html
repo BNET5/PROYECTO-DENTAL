@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}500 - Error del Servidor | SistemaDental{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+    <h1 class="display-1 fw-bold text-danger">500</h1>
+    <h2 class="mb-4">Error interno del servidor</h2>
+    <p class="text-muted mb-5">Algo salió mal de nuestro lado. Por favor, intenta de nuevo más tarde o contacta al administrador.</p>
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary px-5 py-2">
+        <i class="bi bi-house me-2"></i> Volver al Inicio
+    </a>
+</div>
+{% endblock %}

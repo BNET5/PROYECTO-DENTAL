@@ -1,0 +1,42 @@
+# Core
+Django>=5.0,<5.1
+django-environ
+psycopg2-binary
+django-allauth
+djangorestframework
+djangorestframework-simplejwt
+django-cors-headers
+django-encrypted-model-fields
+cryptography
+django-otp
+django-two-factor-auth
+
+# Async
+celery
+redis
+django-celery-results
+django-celery-beat
+channels
+channels-redis
+daphne
+
+# Images & Clinical
+Pillow
+pydicom
+WeasyPrint
+openpyxl
+pandas
+matplotlib
+
+# Frontend Helpers
+django-htmx
+django-compressor
+django-libsass
+django-ratelimit
+
+# Utils
+python-decouple
+python-dotenv
+whitenoise
+gunicorn
+uvicorn

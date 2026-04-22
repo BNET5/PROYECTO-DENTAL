@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        @page {
+            size: A4;
+            margin: 2cm;
+        }
+        body {
+            font-family: 'Helvetica', 'Arial', sans-serif;
+            font-size: 10pt;
+            color: #333;
+            line-height: 1.4;
+        }
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #0066CC;
+            padding-bottom: 1cm;
+            margin-bottom: 1cm;
+        }
+        .header h1 {
+            color: #0066CC;
+            margin: 0;
+            font-size: 20pt;
+        }
+        .header p {
+            margin: 5px 0;
+            font-size: 9pt;
+            color: #666;
+        }
+        .section-title {
+            background-color: #f0f7ff;
+            color: #0066CC;
+            padding: 5px 10px;
+            font-weight: bold;
+            font-size: 11pt;
+            margin-top: 15pt;
+            margin-bottom: 10pt;
+            border-left: 4px solid #0066CC;
+        }
+        .info-grid {
+            display: flex;
+            flex-wrap: wrap;
+        }
+        .info-item {
+            width: 50%;
+            margin-bottom: 8pt;
+        }
+        .info-label {
+            font-weight: bold;
+            color: #555;
+            display: inline-block;
+            width: 120px;
+        }
+        .alert-box {
+            border: 1px solid #ff4d4d;
+            background-color: #fff5f5;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10pt;
+        }
+        .alert-box h3 {
+            color: #cc0000;
+            margin: 0 0 5pt 0;
+            font-size: 10pt;
+        }
+        .footer {
+            position: fixed;
+            bottom: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 8pt;
+            color: #999;
+            border-top: 1px solid #eee;
+            padding-top: 5pt;
+        }
+        .photo-container {
+            float: right;
+            width: 100px;
+            height: 100px;
+            border: 1px solid #ddd;
+            margin-left: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Clínica Dental "Niño Jesús"</h1>
+        <p>El Alto, Bolivia | Calle 4 No. 1234, Villa Dolores</p>
+        <p>Tel: 282XXXX | Cel: 7000XXXX</p>
+        <p><strong>FICHA DEL PACIENTE</strong></p>
+    </div>
+
+    <div class="photo-container">
+        {% if paciente.foto %}
+            <img src="{{ paciente.foto.path }}" style="width: 100%; height: 100%; object-fit: cover;">
+        {% else %}
+            <div style="text-align: center; padding-top: 40px; color: #ccc;">Sin Foto</div>
+        {% endif %}
+    </div>
+
+    <div class="section-title">Datos Personales</div>
+    <div class="info-grid">
+        <div class="info-item"><span class="info-label">Nombre Completo:</span> {{ paciente.nombre }} {{ paciente.apellido }}</div>
+        <div class="info-item"><span class="info-label">CI / Documento:</span> {{ paciente.ci }}</div>
+        <div class="info-item"><span class="info-label">Fecha Nac.:</span> {{ paciente.fecha_nacimiento|date:"d/m/Y" }}</div>
+        <div class="info-item"><span class="info-label">Edad:</span> {{ paciente.edad }} años</div>
+        <div class="info-item"><span class="info-label">Sexo:</span> {{ paciente.get_sexo_display }}</div>
+        <div class="info-item"><span class="info-label">Teléfono:</span> {{ paciente.telefono|default:"-" }}</div>
+        <div class="info-item"><span class="info-label">Email:</span> {{ paciente.email|default:"-" }}</div>
+        <div class="info-item"><span class="info-label">Dirección:</span> {{ paciente.direccion|default:"-" }}</div>
+        {% if paciente.apoderado %}
+            <div class="info-item" style="width: 100%;"><span class="info-label">Apoderado:</span> {{ paciente.apoderado }}</div>
+        {% endif %}
+    </div>
+
+    <div class="section-title">Información Clínica Relevante</div>
+    <div class="alert-box">
+        <h3><span style="font-weight: bold;">ALERGIAS:</span></h3>
+        <p>{{ paciente.alergias|default:"Ninguna reportada" }}</p>
+    </div>
+    <div class="alert-box" style="border-color: #0066CC; background-color: #f0f7ff;">
+        <h3 style="color: #0066CC;"><span style="font-weight: bold;">ANTECEDENTES MÉDICOS:</span></h3>
+        <p>{{ paciente.antecedentes_medicos|default:"Sin antecedentes médicos generales" }}</p>
+    </div>
+
+    <div class="section-title">Historial de Visitas Recientes</div>
+    <table style="width: 100%; border-collapse: collapse; margin-top: 10pt;">
+        <thead>
+            <tr style="background-color: #f8f9fa;">
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Fecha</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Motivo / Tratamiento</th>
+                <th style="border: 1px solid #ddd; padding: 8px; text-align: left;">Odontólogo</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for cita in paciente.citas.all|slice:":5" %}
+            <tr>
+                <td style="border: 1px solid #ddd; padding: 8px;">{{ cita.fecha_hora|date:"d/m/Y" }}</td>
+                <td style="border: 1px solid #ddd; padding: 8px;">{{ cita.tipo }}</td>
+                <td style="border: 1px solid #ddd; padding: 8px;">{{ cita.odontologo.get_full_name }}</td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="3" style="border: 1px solid #ddd; padding: 8px; text-align: center;">No hay visitas registradas</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        Generado el {{ today|date:"d/m/Y H:i" }} | SistemaDental Niño Jesús
+    </div>
+</body>
+</html>

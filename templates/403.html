@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block title %}403 - Acceso Denegado | SistemaDental{% endblock %}
+
+{% block content %}
+<div class="text-center py-5">
+    <h1 class="display-1 fw-bold text-warning">403</h1>
+    <h2 class="mb-4">Acceso Denegado</h2>
+    <p class="text-muted mb-5">No tienes los permisos necesarios para acceder a este recurso.</p>
+    <a href="{% url 'dashboard' %}" class="btn btn-outline-warning px-5 py-2">
+        <i class="bi bi-house me-2"></i> Volver al Inicio
+    </a>
+</div>
+{% endblock %}

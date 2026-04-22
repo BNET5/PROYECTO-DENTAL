@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+
+{% block title %}Radiografías | SistemaDental{% endblock %}
+
+{% block extra_css %}
+<style>
+    .rad-card { transition: transform 0.2s; border: none; }
+    .rad-card:hover { transform: translateY(-5px); box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15); }
+    .ia-badge { position: absolute; top: 10px; right: 10px; z-index: 10; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Repositorio Radiográfico</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadRadModal">
+        <i class="bi bi-cloud-upload"></i> Subir Radiografía
+    </button>
+</div>
+
+<div class="card p-4 mb-4">
+    <form method="get" class="row g-3">
+        <div class="col-md-4">
+            <input type="text" name="q" class="form-control" placeholder="Buscar por paciente o CI..." value="{{ request.GET.q }}">
+        </div>
+        <div class="col-md-3">
+            <select name="tipo" class="form-select">
+                <option value="">Todos los tipos</option>
+                <option value="DICOM">DICOM</option>
+                <option value="JPEG">JPEG/PNG</option>
+            </select>
+        </div>
+        <div class="col-md-2">
+            <button type="submit" class="btn btn-outline-secondary w-100">Filtrar</button>
+        </div>
+    </form>
+</div>
+
+<div class="row g-4">
+    {% for rad in radiografias %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card rad-card h-100 overflow-hidden shadow-sm">
+            <div class="position-relative">
+                {% if rad.diagnostico_ia %}
+                    <span class="badge bg-info ia-badge" title="Analizada por IA">IA</span>
+                {% endif %}
+                
+                {% if rad.tipo == 'DICOM' %}
+                    <div class="bg-dark d-flex align-items-center justify-content-center text-white" style="height: 200px;">
+                        <div class="text-center">
+                            <i class="bi bi-file-medical fs-1"></i>
+                            <p class="small mt-2">DICOM Viewer Required</p>
+                        </div>
+                    </div>
+                {% else %}
+                    <img src="{{ rad.imagen.url }}" class="card-img-top" style="height: 200px; object-fit: cover;">
+                {% endif %}
+            </div>
+            
+            <div class="card-body">
+                <h6 class="fw-bold mb-1">{{ rad.paciente }}</h6>
+                <p class="text-muted small mb-2">
+                    <i class="bi bi-calendar3 me-1"></i> {{ rad.fecha|date:"d/m/Y H:i" }}
+                    <span class="mx-1">|</span>
+                    <i class="bi bi-layers me-1"></i> Pieza: {{ rad.pieza_dental|default:"N/A" }}
+                </p>
+                
+                <div class="d-flex justify-content-between align-items-center mt-3">
+                    <span class="badge bg-light text-dark border">{{ rad.get_tipo_display }}</span>
+                    <div class="btn-group">
+                        <button class="btn btn-sm btn-outline-primary" onclick="openViewer('{{ rad.id }}', '{{ rad.imagen.url }}', '{{ rad.tipo }}')">
+                            <i class="bi bi-zoom-in"></i> Ver
+                        </button>
+                        {% if not rad.diagnostico_ia %}
+                        <button class="btn btn-sm btn-outline-info" hx-post="{% url 'radiografia_ia_process' rad.id %}" hx-swap="none">
+                            <i class="bi bi-robot"></i> Procesar IA
+                        </button>
+                        {% endif %}
+                        <form action="{% url 'radiografia_delete' rad.id %}" method="post" class="d-inline" onsubmit="return confirm('¿Estás seguro de que deseas eliminar esta radiografía? Esta acción no se puede deshacer.');">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-sm btn-outline-danger">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% empty %}
+    <div class="col-12 text-center py-5 text-muted">
+        <i class="bi bi-images fs-1 d-block mb-3"></i>
+        No se encontraron radiografías.
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Upload -->
+<div class="modal fade" id="uploadRadModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Subir Nueva Radiografía</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="uploadForm" method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Paciente</label>
+                        <select name="paciente" class="form-select" required>
+                            {% for p in pacientes_all %}
+                            <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }} ({{ p.ci }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Archivo (DICOM, JPG, PNG)</label>
+                        <input type="file" name="imagen" class="form-control" required>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Tipo</label>
+                            <select name="tipo" class="form-select">
+                                <option value="DICOM">DICOM</option>
+                                <option value="JPEG">JPEG/PNG</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Pieza Dental</label>
+                            <input type="number" name="pieza_dental" class="form-control">
+                        </div>
+                    </div>
+                    <div class="mt-3 d-grid">
+                        <button type="submit" class="btn btn-primary">Subir y Analizar</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal DICOM Viewer / IA Detail -->
+<div class="modal fade" id="viewerModal" tabindex="-1">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-content bg-dark text-white">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="viewerTitle">Visor Radiográfico</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-0 overflow-hidden">
+                <div class="row g-0">
+                    <div class="col-lg-9 bg-black d-flex align-items-center justify-content-center" style="min-height: 600px;" id="dicomContainer">
+                        <img id="imageDisplay" src="" class="img-fluid" style="display:none">
+                        <div id="cornerstoneElement" style="width:100%; height:600px;"></div>
+                    </div>
+                    <div class="col-lg-3 p-4 border-start border-secondary bg-dark">
+                        <h6 class="fw-bold mb-3">Información IA</h6>
+                        <div id="iaResults">
+                            <p class="text-muted small">Seleccione una imagen analizada para ver los resultados.</p>
+                        </div>
+                        <hr class="border-secondary">
+                        <div class="alert alert-warning small py-2">
+                            <i class="bi bi-exclamation-triangle me-2"></i>
+                            Los resultados de IA son sugerencias y requieren validación profesional.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<!-- Cornerstone.js for DICOM -->
+<script src="https://unpkg.com/hammerjs@2.0.8/hammer.js"></script>
+<script src="https://unpkg.com/cornerstone-core@2.3.0/dist/cornerstone.js"></script>
+<script src="https://unpkg.com/cornerstone-math@0.1.9/dist/cornerstoneMath.js"></script>
+<script src="https://unpkg.com/cornerstone-wado-image-loader@3.3.2/dist/cornerstoneWADOImageLoader.js"></script>
+<script src="https://unpkg.com/dicom-parser@1.8.13/dist/dicomParser.js"></script>
+
+<script>
+    // Initialize Cornerstone WADO Image Loader
+    cornerstoneWADOImageLoader.external.cornerstone = cornerstone;
+    cornerstoneWADOImageLoader.external.dicomParser = dicomParser;
+    
+    cornerstoneWADOImageLoader.configure({
+        beforeSend: function(xhr) {
+            // Add any custom headers if needed
+        }
+    });
+
+    function openViewer(id, url, tipo) {
+        const modal = new bootstrap.Modal(document.getElementById('viewerModal'));
+        const imgDisplay = document.getElementById('imageDisplay');
+        const cornerstoneEl = document.getElementById('cornerstoneElement');
+        
+        if (tipo === 'JPEG') {
+            cornerstoneEl.style.display = 'none';
+            imgDisplay.style.display = 'block';
+            imgDisplay.src = url;
+        } else {
+            imgDisplay.style.display = 'none';
+            cornerstoneEl.style.display = 'block';
+            
+            // Initialize cornerstone on the element
+            cornerstone.enable(cornerstoneEl);
+            
+            const imageId = 'wadouri:' + url;
+            
+            cornerstone.loadAndCacheImage(imageId).then(function(image) {
+                cornerstone.displayImage(cornerstoneEl, image);
+                
+                // Add window/level tool
+                const viewport = cornerstone.getViewport(cornerstoneEl);
+                cornerstone.setViewport(cornerstoneEl, viewport);
+            }).catch(function(err) {
+                console.error(err);
+                cornerstoneEl.innerHTML = '<div class="text-center p-5 text-danger"><i class="bi bi-exclamation-triangle fs-1"></i><p>Error al cargar DICOM. Verifique el formato.</p></div>';
+            });
+        }
+        
+        // Fetch IA results via AJAX
+        fetch(`/radiografias/${id}/ia-results/`)
+            .then(response => response.json())
+            .then(data => {
+                const resultsEl = document.getElementById('iaResults');
+                if (data.analizada) {
+                    let html = `<div class="mb-3"><span class="badge bg-success">Confianza: ${Math.round(data.confianza * 100)}%</span></div>`;
+                    data.detecciones.forEach(det => {
+                        html += `
+                            <div class="p-2 mb-2 bg-secondary rounded small d-flex justify-content-between">
+                                <span>${det.label}</span>
+                                <span class="fw-bold text-info">${Math.round(det.confidence * 100)}%</span>
+                            </div>
+                        `;
+                    });
+                    html += `
+                        <div class="mt-4 d-grid gap-2">
+                            <button class="btn btn-sm btn-success">Confirmar Hallazgos</button>
+                            <button class="btn btn-sm btn-outline-danger">Rechazar Sugerencia</button>
+                        </div>
+                    `;
+                    resultsEl.innerHTML = html;
+                } else {
+                    resultsEl.innerHTML = '<p class="text-muted small">Esta imagen no ha sido analizada por la IA todavía.</p>';
+                }
+            });
+
+        modal.show();
+    }
+</script>
+{% endblock %}

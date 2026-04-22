@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Listado de Pacientes | SistemaDental{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Gestión de Pacientes</h2>
+    <a href="{% url 'paciente_create' %}" class="btn btn-primary">
+        <i class="bi bi-person-plus"></i> Nuevo Paciente
+    </a>
+</div>
+
+<div class="card p-4">
+    <div class="row mb-3">
+        <div class="col-md-6">
+            <form method="get" class="d-flex gap-2">
+                <div class="input-group">
+                    <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                    <input type="text" name="q" class="form-control" placeholder="Buscar por nombre o CI..." value="{{ request.GET.q }}">
+                </div>
+                <button type="submit" class="btn btn-outline-secondary">Buscar</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>Foto</th>
+                    <th>Paciente</th>
+                    <th>CI / Documento</th>
+                    <th>Edad</th>
+                    <th>Teléfono</th>
+                    <th>Última Visita</th>
+                    <th class="text-end">Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for paciente in pacientes %}
+                <tr>
+                    <td>
+                        {% if paciente.foto %}
+                            <img src="{{ paciente.foto.url }}" class="rounded-circle" width="40" height="40" style="object-fit: cover;">
+                        {% else %}
+                            <div class="bg-light rounded-circle text-primary d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                                <i class="bi bi-person"></i>
+                            </div>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="fw-bold">{{ paciente.nombre }} {{ paciente.apellido }}</div>
+                        <div class="text-muted small">{{ paciente.email|default:"" }}</div>
+                    </td>
+                    <td>{{ paciente.ci }}</td>
+                    <td>{{ paciente.edad }} años</td>
+                    <td>{{ paciente.telefono|default:"-" }}</td>
+                    <td>
+                        {% with ultima_cita=paciente.citas.last %}
+                            {% if ultima_cita %}
+                                {{ ultima_cita.fecha_hora|date:"d/m/Y" }}
+                            {% else %}
+                                <span class="text-muted small">Sin visitas</span>
+                            {% endif %}
+                        {% endwith %}
+                    </td>
+                    <td class="text-end">
+                        <div class="btn-group">
+                            <a href="{% url 'paciente_detail' paciente.id %}" class="btn btn-sm btn-outline-primary" title="Ver ficha">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="{% url 'paciente_edit' paciente.id %}" class="btn btn-sm btn-outline-secondary" title="Editar">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'historia_redirect' paciente.id %}" class="btn btn-sm btn-outline-success" title="Historia Clínica">
+                                <i class="bi bi-journal-medical"></i>
+                            </a>
+                            <form action="{% url 'paciente_delete' paciente.id %}" method="post" class="d-inline" onsubmit="return confirm('¿Estás seguro de que deseas eliminar a este paciente? Esta acción eliminará toda su historia clínica, radiografías y citas. No se puede deshacer.');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger" title="Eliminar Paciente">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="7" class="text-center py-5 text-muted">
+                        <i class="bi bi-people fs-1 d-block mb-3"></i>
+                        No se encontraron pacientes registrados.
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% if is_paginated %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Anterior</a></li>
+            {% endif %}
+            <li class="page-item active"><span class="page-link">{{ page_obj.number }}</span></li>
+            {% if page_obj.has_next %}
+                <li class="page-item"><a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}">Siguiente</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+    {% endif %}
+</div>
+{% endblock %}

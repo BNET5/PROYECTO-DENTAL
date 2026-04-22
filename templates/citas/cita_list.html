@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+
+{% block title %}Agenda de Citas | SistemaDental{% endblock %}
+
+{% block extra_css %}
+<link href='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css' rel='stylesheet' />
+<style>
+    .fc-event { cursor: pointer; border: none; padding: 2px 5px; }
+    .fc-toolbar-title { font-weight: bold; font-size: 1.2rem !important; }
+    #calendar { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2 class="fw-bold mb-0">Agenda Odontológica</h2>
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#newCitaModal">
+        <i class="bi bi-plus-lg"></i> Nueva Cita
+    </button>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div id='calendar'></div>
+    </div>
+</div>
+
+<!-- Modal Nueva Cita -->
+<div class="modal fade" id="newCitaModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Agendar Nueva Cita</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="newCitaForm" method="post" action="{% url 'cita_list' %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label">Paciente</label>
+                        <select name="paciente" class="form-select" required>
+                            {% for p in pacientes %}
+                            <option value="{{ p.id }}">{{ p.nombre }} {{ p.apellido }} ({{ p.ci }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Odontólogo</label>
+                        <select name="odontologo" class="form-select" required>
+                            {% for o in odontologos %}
+                            <option value="{{ o.id }}">{{ o.get_full_name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Fecha y Hora</label>
+                        <input type="datetime-local" name="fecha_hora" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de Tratamiento</label>
+                        <input type="text" name="tipo" class="form-control" placeholder="Ej. Limpieza, Caries..." required>
+                    </div>
+                    <div class="mt-3 d-grid">
+                        <button type="submit" class="btn btn-primary">Agendar Cita</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js'></script>
+<script src='https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales/es.js'></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const calendarEl = document.getElementById('calendar');
+        const calendar = new FullCalendar.Calendar(calendarEl, {
+            initialView: 'dayGridMonth',
+            locale: 'es',
+            headerToolbar: {
+                left: 'prev,next today',
+                center: 'title',
+                right: 'dayGridMonth,timeGridWeek,timeGridDay'
+            },
+            events: '{% url "cita_events" %}',
+            eventClick: function(info) {
+                if (info.event.url) {
+                    window.location.href = info.event.url;
+                    info.jsEvent.preventDefault();
+                }
+            },
+            editable: true,
+            selectable: true,
+        });
+        calendar.render();
+    });
+</script>
+{% endblock %}

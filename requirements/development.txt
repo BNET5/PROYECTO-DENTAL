@@ -1,0 +1,16 @@
+-r base.txt
+
+pytest
+pytest-django
+pytest-cov
+django-debug-toolbar
+django-extensions
+ipython
+werkzeug
+factory-boy
+faker
+black
+flake8
+isort
+mypy
+pre-commit

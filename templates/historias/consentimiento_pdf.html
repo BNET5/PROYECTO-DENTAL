@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: 'Helvetica', sans-serif; line-height: 1.6; padding: 2cm; font-size: 11pt; }
+        .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 1cm; margin-bottom: 1cm; }
+        .title { font-weight: bold; font-size: 16pt; margin-top: 1cm; text-align: center; text-transform: uppercase; }
+        .content { margin-top: 1cm; text-align: justify; }
+        .signatures { margin-top: 3cm; display: flex; justify-content: space-between; }
+        .sig-box { width: 45%; border-top: 1px solid #000; text-align: center; padding-top: 5pt; font-size: 10pt; }
+        .footer { position: fixed; bottom: 0; text-align: center; width: 100%; font-size: 8pt; color: #666; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1 style="margin:0; color:#0066CC">Clínica Dental "Niño Jesús"</h1>
+        <p style="margin:0">El Alto, Bolivia</p>
+    </div>
+
+    <div class="title">Consentimiento Informado para Tratamiento Odontológico</div>
+
+    <div class="content">
+        <p>Yo, <strong>{{ paciente.nombre }} {{ paciente.apellido }}</strong>, con CI <strong>{{ paciente.ci }}</strong>, 
+        por la presente declaro que he sido informado de forma clara y comprensible sobre el diagnóstico y el plan de tratamiento propuesto.</p>
+
+        <p>Entiendo los beneficios, riesgos potenciales y las alternativas disponibles. He tenido la oportunidad de hacer preguntas 
+        y todas mis dudas han sido resueltas satisfactoriamente por el personal odontológico de la clínica.</p>
+
+        <p>Autorizo al equipo de la Clínica Dental "Niño Jesús" a realizar los procedimientos odontológicos necesarios, 
+        incluyendo el uso de anestesia local y la toma de radiografías diagnósticas.</p>
+
+        <p>Comprendo que el éxito del tratamiento depende también de mi colaboración y seguimiento de las indicaciones post-tratamiento.</p>
+    </div>
+
+    <p style="margin-top: 2cm;">Fecha: {{ today|date:"d \d\e F \d\e Y" }}</p>
+
+    <div style="margin-top: 3cm;">
+        <table style="width: 100%;">
+            <tr>
+                <td style="width: 45%; border-top: 1px solid #000; text-align: center;">
+                    Firma del Paciente / Apoderado<br>
+                    CI: ________________
+                </td>
+                <td style="width: 10%;"></td>
+                <td style="width: 45%; border-top: 1px solid #000; text-align: center;">
+                    Firma del Odontólogo<br>
+                    Sello y Matrícula
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <div class="footer">
+        SistemaDental Niño Jesús - Documento Generado Electrónicamente
+    </div>
+</body>
+</html>

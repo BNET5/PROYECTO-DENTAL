@@ -1,0 +1,7 @@
+-r base.txt
+
+gunicorn
+uvicorn[standard]
+whitenoise[brotli]
+sentry-sdk
+django-anymail

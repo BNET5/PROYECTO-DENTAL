@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard | SistemaDental Niño Jesús{% endblock %}
+
+{% block extra_css %}
+<style>
+    .dashboard-container { background-color: #f8f9fa; padding: 1rem; }
+    .stat-card { 
+        border: none; border-radius: 0.75rem; background: white;
+        box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+        padding: 1.25rem !important;
+    }
+    .stat-icon { width: 42px; height: 42px; display: flex; align-items: center; justify-content: center; border-radius: 0.5rem; font-size: 1.2rem; }
+    .card-title { font-size: 0.9rem; font-weight: 600; color: #6c757d; margin-bottom: 0.5rem; }
+    .card-value { font-size: 1.5rem; font-weight: 700; color: #333; margin-bottom: 0; }
+    .chart-container { background: white; border-radius: 0.75rem; padding: 1.25rem; box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075); height: 100%; }
+    .compact-table th { font-size: 0.75rem; text-transform: uppercase; color: #adb5bd; letter-spacing: 0.025em; border-top: none; }
+    .compact-table td { font-size: 0.85rem; padding: 0.75rem 0.5rem; }
+    .welcome-mini { margin-bottom: 1.5rem; display: flex; justify-content: space-between; align-items: center; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- Header Compacto -->
+    <div class="welcome-mini">
+        <div>
+            <h4 class="fw-bold mb-0">Resumen General</h4>
+            <p class="text-muted small mb-0">{% now "d F, Y" %}</p>
+        </div>
+        <a href="{% url 'export_pacientes_excel' %}" class="btn btn-sm btn-primary rounded-pill px-3">
+            <i class="bi bi-download me-1"></i> Exportar
+        </a>
+    </div>
+
+    <!-- Stats Compactas -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-primary bg-opacity-10 text-primary me-3">
+                        <i class="bi bi-people"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Pacientes</p>
+                        <h3 class="card-value">{{ total_pacientes }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-success bg-opacity-10 text-success me-3">
+                        <i class="bi bi-calendar-check"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Citas Hoy</p>
+                        <h3 class="card-value">{{ citas_hoy }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-warning bg-opacity-10 text-warning me-3">
+                        <i class="bi bi-activity"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Tratamientos</p>
+                        <h3 class="card-value">{{ tratamientos_mes }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stat-card">
+                <div class="d-flex align-items-center">
+                    <div class="stat-icon bg-danger bg-opacity-10 text-danger me-3">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                    <div>
+                        <p class="card-title">Ingresos</p>
+                        <h3 class="card-value">Bs. {{ ingresos_mes }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Layout de Dos Columnas -->
+    <div class="row g-3">
+        <!-- Columna Izquierda: Gráfico y Tabla -->
+        <div class="col-lg-8">
+            <div class="chart-container mb-3" style="height: 300px;">
+                <h6 class="fw-bold mb-3 small text-muted text-uppercase">Evolución de Citas</h6>
+                <canvas id="citasChart"></canvas>
+            </div>
+            
+            <div class="chart-container">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h6 class="fw-bold mb-0 small text-muted text-uppercase">Próximas Citas</h6>
+                    <a href="{% url 'cita_list' %}" class="small text-decoration-none">Ver todo</a>
+                </div>
+                <div class="table-responsive">
+                    <table class="table compact-table align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Paciente</th>
+                                <th>Horario</th>
+                                <th>Motivo</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for cita in citas_proximas %}
+                            <tr>
+                                <td class="fw-bold">{{ cita.paciente }}</td>
+                                <td>{{ cita.fecha_hora|date:"H:i" }} <small class="text-muted">({{ cita.fecha_hora|date:"d M" }})</small></td>
+                                <td><span class="badge bg-light text-dark fw-normal">{{ cita.tipo }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="3" class="text-center py-4 text-muted small">Sin citas pendientes</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Columna Derecha: Gráfico Dona y Actividad -->
+        <div class="col-lg-4">
+            <div class="chart-container mb-3" style="height: 250px;">
+                <h6 class="fw-bold mb-3 small text-muted text-uppercase text-center">Pacientes por Sexo</h6>
+                <canvas id="pacientesChart"></canvas>
+            </div>
+
+            <div class="chart-container">
+                <h6 class="fw-bold mb-3 small text-muted text-uppercase">Actividad Odonto</h6>
+                <div class="timeline small">
+                    {% for hallazgo in recientes_odonto %}
+                    <div class="d-flex mb-3">
+                        <div class="me-3 text-primary"><i class="bi bi-record-circle"></i></div>
+                        <div>
+                            <div class="fw-bold">{{ hallazgo.historia.paciente|truncatechars:20 }}</div>
+                            <div class="text-muted">P. {{ hallazgo.pieza_dental }} - {{ hallazgo.get_estado_display }}</div>
+                        </div>
+                    </div>
+                    {% empty %}
+                    <p class="text-center text-muted py-3 small">Sin actividad</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // Global Chart Defaults
+    Chart.defaults.font.family = "'Inter', sans-serif";
+    Chart.defaults.color = '#64748b';
+
+    // Citas Chart
+    new Chart(document.getElementById('citasChart'), {
+        type: 'line',
+        data: {
+            labels: {{ chart_labels|safe }},
+            datasets: [{
+                label: 'Citas',
+                data: {{ chart_data|safe }},
+                borderColor: '#0066CC',
+                backgroundColor: 'rgba(0, 102, 204, 0.05)',
+                borderWidth: 3,
+                fill: true,
+                tension: 0.4,
+                pointBackgroundColor: '#0066CC',
+                pointBorderColor: '#fff',
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { padding: 12, borderRadius: 8 } },
+            scales: {
+                y: { grid: { borderDash: [5, 5], drawBorder: false }, beginAtZero: true, ticks: { stepSize: 1 } },
+                x: { grid: { display: false }, ticks: { padding: 10 } }
+            }
+        }
+    });
+
+    // Pacientes Chart
+    new Chart(document.getElementById('pacientesChart'), {
+        type: 'doughnut',
+        data: {
+            labels: {{ sex_labels|safe }},
+            datasets: [{
+                data: {{ sex_data|safe }},
+                backgroundColor: ['#0ea5e9', '#f43f5e', '#f59e0b'],
+                hoverOffset: 4,
+                borderWidth: 4,
+                borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '75%',
+            plugins: {
+                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 20 } },
+                tooltip: { padding: 12, borderRadius: 8 }
+            }
+        }
+    });
+</script>
+{% endblock %}

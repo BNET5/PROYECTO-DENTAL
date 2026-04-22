@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        .container { font-family: sans-serif; padding: 20px; color: #333; }
+        .header { background: #0066CC; color: white; padding: 15px; text-align: center; border-radius: 5px 5px 0 0; }
+        .content { border: 1px solid #ddd; padding: 20px; border-top: none; }
+        .btn { display: inline-block; padding: 10px 20px; background: #0066CC; color: white; text-decoration: none; border-radius: 5px; margin-top: 15px; }
+        .footer { font-size: 12px; color: #777; margin-top: 20px; text-align: center; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h2>Recordatorio de Cita</h2>
+        </div>
+        <div class="content">
+            <p>Estimado(a) <strong>{{ cita.paciente.nombre }} {{ cita.paciente.apellido }}</strong>,</p>
+            <p>Le recordamos que tiene una cita programada en la Clínica Dental "Niño Jesús" para el día:</p>
+            <p style="font-size: 18px; color: #0066CC; font-weight: bold;">
+                {{ cita.fecha_hora|date:"l d \d\e F \a \l\a\s H:i" }}
+            </p>
+            <p><strong>Tratamiento:</strong> {{ cita.tipo }}</p>
+            <p><strong>Odontólogo:</strong> Dr. {{ cita.odontologo.get_full_name }}</p>
+            <p>Por favor, le pedimos llegar 10 minutos antes de su cita. Si desea reprogramar o cancelar, contáctenos lo antes posible.</p>
+            <p>¡Le esperamos!</p>
+        </div>
+        <div class="footer">
+            Clínica Dental "Niño Jesús" - El Alto, Bolivia<br>
+            Este es un mensaje automático, por favor no responda a este correo.
+        </div>
+    </div>
+</body>
+</html>

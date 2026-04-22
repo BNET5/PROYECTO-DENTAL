@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+
+{% block title %}{% if object %}Editar{% else %}Nuevo{% endif %} Paciente | SistemaDental{% endblock %}
+
+{% block content %}
+<div class="mb-4">
+    <nav aria-label="breadcrumb">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'paciente_list' %}">Pacientes</a></li>
+            <li class="breadcrumb-item active">{% if object %}Editar{% else %}Nuevo{% endif %}</li>
+        </ol>
+    </nav>
+    <h2 class="fw-bold mb-0">{% if object %}Editar{% else %}Registrar Nuevo{% endif %} Paciente</h2>
+</div>
+
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card p-4">
+            <form method="post" enctype="multipart/form-data" class="needs-validation" novalidate>
+                {% csrf_token %}
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Cédula de Identidad (CI)</label>
+                        {{ form.ci }}
+                        <div class="invalid-feedback">Este campo es requerido.</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Foto de Perfil</label>
+                        {{ form.foto }}
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Nombres</label>
+                        {{ form.nombre }}
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Apellidos</label>
+                        {{ form.apellido }}
+                    </div>
+                    
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Fecha de Nacimiento</label>
+                        {{ form.fecha_nacimiento }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Sexo</label>
+                        {{ form.sexo }}
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Teléfono</label>
+                        {{ form.telefono }}
+                    </div>
+                    
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Apoderado (si es menor)</label>
+                        {{ form.apoderado }}
+                        <div class="form-text">Nombre completo y teléfono del responsable.</div>
+                    </div>
+                    
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Dirección</label>
+                        {{ form.direccion }}
+                    </div>
+                    
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Alergias Conocidas</label>
+                        {{ form.alergias }}
+                    </div>
+                    
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Antecedentes Médicos Generales</label>
+                        {{ form.antecedentes_medicos }}
+                    </div>
+                </div>
+                
+                <div class="mt-4 pt-3 border-top">
+                    <button type="submit" class="btn btn-primary px-5">
+                        <i class="bi bi-save"></i> Guardar Paciente
+                    </button>
+                    <a href="{% url 'paciente_list' %}" class="btn btn-link text-muted">Cancelar</a>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card p-4 bg-light border-0 shadow-sm">
+            <h5 class="fw-bold"><i class="bi bi-info-circle me-2"></i> Importante</h5>
+            <p class="small text-muted">Asegúrese de registrar correctamente el número de CI, ya que es el identificador único para la historia clínica.</p>
+            <p class="small text-muted">Para pacientes menores de edad, es obligatorio incluir los datos del apoderado.</p>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Styling the Django form fields to match Bootstrap
+    document.querySelectorAll('input, select, textarea').forEach(el => {
+        if (el.type !== 'checkbox' && el.type !== 'radio' && el.type !== 'file') {
+            el.classList.add('form-control');
+        }
+    });
+</script>
+{% endblock %}
