@@ -1,0 +1,14 @@
+.git/
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+.env
+.env.*
+private_media/
+media/
+backups/
+staticfiles/
+.pytest_cache/
+.coverage
+htmlcov/

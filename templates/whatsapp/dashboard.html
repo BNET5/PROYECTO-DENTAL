@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}WhatsApp · SADiR{% endblock %}
+{% block breadcrumb %}WhatsApp{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">MENSAJERÍA ADMINISTRATIVA</span><h1>WhatsApp Business</h1><p class="page-intro">Recordatorios de citas usando únicamente la plataforma oficial de Meta.</p></div>
+  <span class="integration-status {% if api_ready %}connected{% else %}pending{% endif %}"><i></i>{% if api_ready %}Configuración lista{% else %}Configuración pendiente{% endif %}</span>
+</div>
+{% if not api_ready %}
+<section class="integration-warning"><span class="warning-symbol">!</span><p><strong>WhatsApp aún no está listo para enviar.</strong><br>Configura las variables WHATSAPP_* en el archivo .env, agrega una plantilla aprobada en Meta y publica el webhook mediante HTTPS. No se mostrarán ni se guardarán secretos desde esta pantalla.</p></section>
+{% endif %}
+{% if api_ready and not webhook_ready %}
+<section class="integration-warning"><span class="warning-symbol">!</span><p><strong>El envío está configurado, pero falta preparar el webhook.</strong><br>Los estados de entrega y las solicitudes de baja no se actualizarán hasta configurar las credenciales del webhook, publicarlo con HTTPS y verificarlo en Meta.</p></section>
+{% endif %}
+<div class="whatsapp-grid">
+  <section class="panel-card whatsapp-send-card">
+    <div class="panel-heading"><div><span class="eyebrow">RECORDATORIO</span><h2>Enviar plantilla aprobada</h2></div><span class="whatsapp-icon">wa</span></div>
+    <p>Solo aparecen citas futuras de pacientes con consentimiento vigente y teléfono válido. Se envían nombre y hora de la cita, no motivo clínico.</p>
+    {% if api_ready %}
+    <form method="post" class="form-card whatsapp-form">
+      {% csrf_token %}
+      <div class="field"><label for="{{ form.appointment.id_for_label }}">{{ form.appointment.label }}</label>{{ form.appointment }}{% for error in form.appointment.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>
+      <button class="button primary" type="submit">Enviar recordatorio por WhatsApp →</button>
+    </form>
+    {% else %}
+    <div class="setup-reminder"><strong>Para activarlo</strong><span>1. Completa credenciales Meta en <code>.env</code>.</span><span>2. Asegúrate de que la plantilla esté aprobada y sus variables coincidan.</span><span>3. Publica el webhook con HTTPS y suscríbelo a mensajes.</span></div>
+    {% endif %}
+  </section>
+  <aside class="panel-card whatsapp-status-card">
+    <span class="eyebrow">ESTADO DE LA CUENTA</span><h2>Configuración</h2>
+    <div class="config-status-row"><span>API Cloud de Meta</span><strong class="{% if api_ready %}ready-text{% else %}pending-text{% endif %}">{% if api_ready %}Lista{% else %}Pendiente{% endif %}</strong></div>
+    <div class="config-status-row"><span>Credenciales de webhook</span><strong class="{% if webhook_ready %}ready-text{% else %}pending-text{% endif %}">{% if webhook_ready %}Configuradas{% else %}Pendientes{% endif %}</strong></div>
+    <div class="config-status-row"><span>Pacientes con consentimiento</span><strong>{{ consented_count }}</strong></div>
+    <div class="privacy-callout">Las respuestas entrantes y estados se reciben en <code>/whatsapp/webhook/</code>. Configurar las variables no verifica el webhook: Meta debe confirmar la URL HTTPS pública y la suscripción.</div>
+  </aside>
+</div>
+<section class="panel-card message-history">
+  <div class="panel-heading"><div><span class="eyebrow">TRAZABILIDAD</span><h2>Actividad reciente</h2></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Paciente</th><th>Dirección</th><th>Plantilla</th><th>Estado</th><th>Referencia</th></tr></thead>
+    <tbody>{% for item in recent_messages %}
+    <tr><td>{{ item.created_at|date:"d/m/Y H:i" }}</td><td>{{ item.patient|default:"No identificado" }}</td><td>{{ item.get_direction_display }}</td><td>{{ item.template_name|default:"—" }}</td><td>{{ item.get_status_display }}</td><td>{{ item.external_id|default:item.error_code|default:"—" }}</td></tr>
+    {% empty %}<tr><td colspan="6"><div class="empty-table">Aún no hay mensajes registrados.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<p class="integration-note">Esta interfaz registra consentimiento, solicitudes y estados. La entrega real depende de credenciales vigentes de Meta, una plantilla aprobada, número habilitado, políticas de WhatsApp y webhook HTTPS público.</p>
+{% endblock %}

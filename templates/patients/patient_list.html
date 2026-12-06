@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Pacientes · SADiR{% endblock %}
+{% block breadcrumb %}Pacientes{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">GESTIÓN CLÍNICA</span><h1>Pacientes</h1><p class="page-intro">Busca un paciente para acceder a su expediente, odontograma y tratamientos.</p></div><a class="button primary" href="{% url 'patient_create' %}">＋ Nuevo paciente</a></div>
+<form class="search" method="get">
+  <label class="sr-only" for="q">Buscar paciente</label>
+  <input id="q" name="q" value="{{ query }}" placeholder="Nombre, documento o teléfono">
+  <button class="button" type="submit">Buscar</button>
+</form>
+<div class="card table-wrap">
+  <table>
+    <thead><tr><th>Paciente</th><th>Documento</th><th>Teléfono</th><th>Acciones</th></tr></thead>
+    <tbody>
+      {% for patient in patients %}
+      <tr>
+        <td><strong>{{ patient.last_name }}, {{ patient.first_name }}</strong></td><td>{{ patient.document_number }}</td><td>{{ patient.phone|default:"—" }}</td>
+        <td class="table-actions"><a href="{% url 'patient_detail' patient.pk %}">Expediente</a>
+          {% if user.is_superuser or user.role == "administrator" or user.role == "dentist" %}
+          <a href="{% url 'odontogram_detail' patient.pk %}">Odontograma</a><a href="{% url 'treatment_list' patient.pk %}">Tratamientos</a><a href="{% url 'radiograph_list' patient.pk %}">Radiografías</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}<tr><td colspan="4">No se encontraron pacientes.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

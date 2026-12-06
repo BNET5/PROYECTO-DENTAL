@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Odontograma · SADiR{% endblock %}
+{% block breadcrumb %}Odontogramas / {{ patient.first_name }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">EXPEDIENTE ODONTOLÓGICO · FDI</span><h1>{{ patient.first_name }} {{ patient.last_name }}</h1><p class="page-intro">Selecciona una pieza dental para registrar o revisar sus hallazgos.</p></div>
+  <a class="button secondary-button" href="{% url 'patient_detail' patient.pk %}">← Volver al expediente</a>
+</div>
+<section class="integration-warning clinical-note"><span class="warning-symbol">i</span><p><strong>Registro profesional</strong><br>El odontograma muestra hallazgos registrados por el profesional. No es un detector automático de caries.</p></section>
+<section class="panel-card odontogram-card" data-odontogram data-add-url="{% url 'finding_create' patient.pk %}">
+  <div class="odontogram-heading"><div><span class="eyebrow">VISTA DENTAL</span><h2>Odontograma</h2></div><span class="fdi-badge">NOMENCLATURA FDI</span></div>
+  <div class="dentition-tabs" role="tablist" aria-label="Tipo de dentición">
+    <button class="dentition-tab active" type="button" role="tab" aria-selected="true" data-dentition-tab="permanent">Dentición permanente <span>32</span></button>
+    <button class="dentition-tab" type="button" role="tab" aria-selected="false" data-dentition-tab="primary">Dentición temporal <span>20</span></button>
+  </div>
+  <div class="odontogram-panel" data-dentition-panel="permanent">
+    <div class="jaw-label"><span>ARCADA SUPERIOR</span><i></i><span>DERECHA&nbsp; · &nbsp;IZQUIERDA</span></div>
+    {% for row in permanent_rows %}
+    <div class="tooth-row"><span class="row-label">{{ row.label }}</span><div class="tooth-set">{% for tooth in row.teeth %}<button type="button" class="tooth-button {% if tooth.has_finding %}has-finding{% endif %}" data-tooth="{{ tooth.number }}" data-tooth-name="Pieza {{ tooth.number }}" aria-pressed="false" title="{% if tooth.latest_finding %}{{ tooth.number }} · {{ tooth.latest_finding.finding }}{% else %}Pieza {{ tooth.number }} · sin hallazgos registrados{% endif %}"><svg class="tooth-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.1 3.2c-2.7 0-4.1 2-4.1 4.7 0 2.2 1.1 4.1 1.8 6.3.8 2.7 1.3 6.6 3.3 6.6 1.5 0 1.2-5.2 3.9-5.2s2.4 5.2 3.9 5.2c2 0 2.5-3.9 3.3-6.6.7-2.2 1.8-4.1 1.8-6.3 0-2.7-1.4-4.7-4.1-4.7-1.8 0-3.1 1-4.9 1s-3.1-1-4.9-1Z"/></svg><span>{{ tooth.number }}</span></button>{% endfor %}</div></div>
+    {% if forloop.counter == 2 %}<div class="jaw-divider"><span>ARCADA INFERIOR</span></div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="odontogram-panel" data-dentition-panel="primary" hidden>
+    <div class="jaw-label"><span>ARCADA SUPERIOR</span><i></i><span>DERECHA&nbsp; · &nbsp;IZQUIERDA</span></div>
+    {% for row in primary_rows %}
+    <div class="tooth-row"><span class="row-label">{{ row.label }}</span><div class="tooth-set">{% for tooth in row.teeth %}<button type="button" class="tooth-button small-tooth {% if tooth.has_finding %}has-finding{% endif %}" data-tooth="{{ tooth.number }}" data-tooth-name="Pieza {{ tooth.number }} temporal" aria-pressed="false" title="{% if tooth.latest_finding %}{{ tooth.number }} · {{ tooth.latest_finding.finding }}{% else %}Pieza temporal {{ tooth.number }} · sin hallazgos{% endif %}"><svg class="tooth-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.1 3.2c-2.7 0-4.1 2-4.1 4.7 0 2.2 1.1 4.1 1.8 6.3.8 2.7 1.3 6.6 3.3 6.6 1.5 0 1.2-5.2 3.9-5.2s2.4 5.2 3.9 5.2c2 0 2.5-3.9 3.3-6.6.7-2.2 1.8-4.1 1.8-6.3 0-2.7-1.4-4.7-4.1-4.7-1.8 0-3.1 1-4.9 1s-3.1-1-4.9-1Z"/></svg><span>{{ tooth.number }}</span></button>{% endfor %}</div></div>
+    {% if forloop.counter == 2 %}<div class="jaw-divider"><span>ARCADA INFERIOR</span></div>{% endif %}
+    {% endfor %}
+  </div>
+  <div class="odontogram-legend"><span><i class="legend-tooth"></i> Sin hallazgo registrado</span><span><i class="legend-tooth legend-marked"></i> Tiene hallazgos registrados</span></div>
+  <div class="selected-tooth-bar"><span class="selected-tooth-label"><span class="selected-tooth-icon">⌖</span><span id="selected-tooth-label">Selecciona una pieza dental</span></span><a id="add-finding-link" class="button primary disabled-link" href="{% url 'finding_create' patient.pk %}" aria-disabled="true">Registrar hallazgo <span>→</span></a></div>
+</section>
+<section class="panel-card odonto-assistant" data-odontogram-assistant data-endpoint="{% url 'odontogram_assistant' patient.pk %}">
+  {% csrf_token %}
+  <div class="panel-heading"><div><span class="eyebrow">APOYO DE CONSULTA · MODO LOCAL</span><h2>Asistente odontológico</h2></div><span class="assistant-mark">✦</span></div>
+  <p>Prepara una lista de preguntas y datos que puedes documentar para la pieza seleccionada. No envía información a servicios externos ni hace diagnósticos.</p>
+  <div class="assistant-controls"><label for="assistant-topic">Tema de la consulta</label><select id="assistant-topic"><option value="">Selecciona un tema</option><option value="dolor">Dolor</option><option value="sensibilidad">Sensibilidad</option><option value="caries">Documentación de hallazgo</option><option value="trauma">Trauma o fractura</option><option value="encias">Encías</option><option value="control">Control</option></select><input type="hidden" name="tooth_number" value=""><button type="button" class="button primary" data-assistant-submit>Preparar guía</button></div>
+  <div class="assistant-result" data-assistant-result aria-live="polite"><span class="assistant-placeholder">Selecciona una pieza y un tema para preparar una guía de registro.</span></div>
+  <small class="assistant-disclaimer">La evaluación, el diagnóstico y el tratamiento corresponden al odontólogo responsable. Ante señales de alarma, realiza valoración clínica prioritaria.</small>
+</section>
+<section class="panel-card findings-panel">
+  <div class="panel-heading"><div><span class="eyebrow">HISTORIAL</span><h2>Hallazgos registrados</h2></div><span class="count-pill">{{ findings|length }}</span></div>
+  <div class="table-wrap"><table><thead><tr><th>Fecha</th><th>Pieza FDI</th><th>Superficie</th><th>Hallazgo</th><th>Profesional</th></tr></thead>
+    <tbody>{% for item in findings %}
+      <tr><td>{{ item.recorded_at|date:"d/m/Y H:i" }}</td><td><span class="tooth-chip">{{ item.tooth_number }}</span></td><td>{{ item.get_surface_display }}</td><td><strong>{{ item.finding }}</strong>{% if item.notes %}<br><small>{{ item.notes }}</small>{% endif %}</td><td>{{ item.recorded_by }}</td></tr>
+    {% empty %}<tr><td colspan="5"><div class="empty-table">Aún no hay hallazgos para este paciente. Selecciona una pieza arriba para comenzar.</div></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/odontogram_assistant.css' %}">{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/odontogram_assistant.js' %}" defer></script>{% endblock %}

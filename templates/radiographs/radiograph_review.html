@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Revisión de radiografía · SADiR{% endblock %}
+{% block breadcrumb %}Radiografías / Revisión profesional{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div>
+    <span class="eyebrow">REVISIÓN HUMANA PARA MEJORA DEL MODELO</span>
+    <h1>Marcar caries observadas</h1>
+    <p class="page-intro">{{ patient.first_name }} {{ patient.last_name }} · {{ radiograph.get_radiograph_type_display }} · {{ radiograph.get_file_format_display }}</p>
+  </div>
+  <a class="button secondary" href="{% url 'radiograph_list' patient.pk %}">Volver a radiografías</a>
+</div>
+<section class="integration-warning">
+  <span class="warning-symbol">!</span>
+  <p><strong>La IA no aprende automáticamente de este formulario.</strong><br>El odontólogo debe revisar la imagen completa. Los casos con autorización explícita podrán descargarse en un conjunto anonimizado y etiquetado para un entrenamiento futuro, que deberá evaluarse antes de utilizarse.</p>
+</section>
+{% if form.non_field_errors or form.caries_polygons.errors %}
+<div class="alert error" role="alert">
+  <span>{{ form.non_field_errors }} {{ form.caries_polygons.errors }}</span>
+</div>
+{% endif %}
+<form method="post" class="panel-card radiograph-review-form" data-radiograph-review>
+  {% csrf_token %}
+  <p class="review-instructions">Haz clic en el borde de una zona donde el odontólogo confirma caries. Marca al menos 3 puntos y pulsa <strong>Agregar zona</strong>. Repite para cada zona visible.</p>
+  <div class="annotation-stage">
+    <img src="{{ radiograph_image_url }}" alt="Radiografía original para revisión odontológica" data-annotation-image>
+    <canvas aria-label="Lienzo para marcar los contornos de las caries" data-annotation-canvas></canvas>
+  </div>
+  <div class="annotation-toolbar">
+    <button class="button secondary" type="button" data-add-polygon>Agregar zona marcada</button>
+    <button class="button secondary" type="button" data-undo-point>Quitar último punto</button>
+    <button class="button secondary" type="button" data-clear-polygon>Cancelar zona actual</button>
+    <span data-annotation-hint>Haz clic en la imagen para comenzar un contorno.</span>
+  </div>
+  <div class="review-polygon-list" data-polygon-list aria-live="polite"></div>
+  {{ form.caries_polygons }}
+  <label class="consent-check review-checkbox">
+    {{ form.no_caries_observed }}
+    El odontólogo revisó toda la imagen y confirma que no observa caries.
+  </label>
+  <label class="consent-check review-checkbox training-consent">
+    {{ form.training_consent_confirmed }}
+    Confirmo que existe autorización explícita para usar una copia de esta radiografía y la etiqueta profesional en el entrenamiento/mejora de modelos de IA.
+  </label>
+  <label class="consent-check review-checkbox training-consent">
+    {{ form.training_image_clear }}
+    Revisé la imagen completa y confirmo que no muestra nombres, documentos u otros identificadores visibles.
+  </label>
+  <p class="privacy-callout">Ambas casillas son necesarias para incluir el caso. La exportación quita metadatos del archivo y nombres/documentos del expediente, pero no puede borrar identificadores que estén escritos dentro de los píxeles de la radiografía. Revisa y prepara la imagen antes de autorizar su exportación. La exportación no sube imágenes a ningún servicio.</p>
+  <div class="actions">
+    <button class="button primary" type="submit">Guardar revisión profesional</button>
+    <a class="button secondary" href="{% url 'radiograph_list' patient.pk %}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
+{% block extra_scripts %}
+<script src="{% static 'js/radiograph_review.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Ubicación · SADiR{% endblock %}
+{% block breadcrumb %}Ubicación{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">CLÍNICA</span><h1>¿Dónde estamos?</h1><p class="page-intro">Ubicación de la Clínica Odontológica Niño Jesús.</p></div>
+  <a class="button secondary-button" href="{{ map_link }}" target="_blank" rel="noopener noreferrer">Abrir en Google Maps <span>↗</span></a>
+</div>
+<div class="location-layout">
+  <section class="map-card">
+    <div class="map-label"><span class="map-dot"></span> MAPA DE REFERENCIA</div>
+    <iframe title="Mapa de búsqueda de la Clínica Odontológica Niño Jesús en El Alto" src="{{ map_embed }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+  </section>
+  <aside class="location-info panel-card">
+    <span class="location-large-pin">⌖</span>
+    <span class="eyebrow">NUESTRA CLÍNICA</span>
+    <h2>Clínica Odontológica<br>Niño Jesús</h2>
+    <div class="info-divider"></div>
+    <span class="info-label">Referencia compartida</span><strong>{{ clinic_zone }} · El Alto, Bolivia</strong>
+    <p class="location-caveat">El pin corresponde al enlace de ubicación que compartiste. La calle y el número exactos no se muestran en ese enlace; confírmalos con la clínica si deseas añadirlos.</p>
+    <a class="button primary full" href="{{ map_link }}" target="_blank" rel="noopener noreferrer">Cómo llegar <span>→</span></a>
+  </aside>
+</div>
+{% endblock %}

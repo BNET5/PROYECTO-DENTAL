@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Inicio · SADiR{% endblock %}
+{% block breadcrumb %}Inicio{% endblock %}
+{% block content %}
+<section class="welcome-banner">
+  <div class="welcome-copy">
+    <span class="welcome-label">CLÍNICA ODONTOLÓGICA · EL ALTO</span>
+    <h1>Hola, {{ user.first_name|default:user.username }} <span class="wave">✦</span></h1>
+    <p>Todo lo que necesitas para organizar la atención de hoy.</p>
+    <div class="welcome-actions">
+      <a class="button light-button" href="{% url 'patient_create' %}"><span>＋</span> Registrar paciente</a>
+      <a class="welcome-text-link" href="{% url 'appointment_create' %}">Agendar cita <span>→</span></a>
+    </div>
+  </div>
+  <div class="welcome-art" aria-hidden="true">
+    <div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div>
+    <div class="tooth-art">✦</div><span class="art-spark spark-one">✧</span><span class="art-spark spark-two">✦</span>
+  </div>
+</section>
+<div class="section-heading"><div><span class="eyebrow">RESUMEN</span><h2>Tu clínica hoy</h2></div><a class="subtle-link" href="{% url 'clinic_location' %}">Ver ubicación <span>→</span></a></div>
+<div class="metric-grid">
+  <a class="metric-card" href="{% url 'patient_list' %}">
+    <span class="metric-icon teal-icon">◉</span><span class="metric-label">Pacientes activos</span><strong>{{ patient_count }}</strong><span class="metric-foot">Ver directorio <b>↗</b></span>
+  </a>
+  <a class="metric-card" href="{% url 'appointment_list' %}">
+    <span class="metric-icon blue-icon">▦</span><span class="metric-label">Citas de hoy</span><strong>{{ today_appointment_count }}</strong><span class="metric-foot">Abrir agenda <b>↗</b></span>
+  </a>
+  {% if record_count != None %}
+  <a class="metric-card" href="{% url 'patient_list' %}">
+    <span class="metric-icon violet-icon">▤</span><span class="metric-label">Historias clínicas</span><strong>{{ record_count }}</strong><span class="metric-foot">Ver expedientes <b>↗</b></span>
+  </a>
+  {% endif %}
+</div>
+{% if user.is_superuser or user.role == "administrator" or user.role == "dentist" %}<section class="panel-card"><div class="panel-heading"><div><span class="eyebrow">INDICADORES</span><h2>Actividad de la clínica</h2></div><a class="subtle-link" href="{% url 'report_dashboard' %}">Abrir reportes</a></div><p>Consulta citas, tratamientos y actividad radiográfica por periodo.</p></section>{% endif %}
+<div class="dashboard-columns">
+  <section class="panel-card appointments-panel">
+    <div class="panel-heading"><div><span class="eyebrow">AGENDA</span><h2>Próximas citas de hoy</h2></div><a class="subtle-link" href="{% url 'appointment_list' %}">Ver agenda <span>→</span></a></div>
+    {% for appointment in today_appointments %}
+    <div class="appointment-row">
+      <div class="appointment-time"><strong>{{ appointment.scheduled_at|date:"H:i" }}</strong><small>{{ appointment.duration_minutes }} min</small></div>
+      <span class="appointment-avatar">{{ appointment.patient.first_name|slice:":1"|upper }}{{ appointment.patient.last_name|slice:":1"|upper }}</span>
+      <div class="appointment-person"><strong>{{ appointment.patient.first_name }} {{ appointment.patient.last_name }}</strong><small>{{ appointment.reason }}</small></div>
+      <span class="appointment-status status-{{ appointment.status }}">{{ appointment.get_status_display }}</span>
+    </div>
+    {% empty %}
+    <div class="empty-state"><span class="empty-icon">▦</span><strong>No hay citas para hoy</strong><p>Cuando registres una cita, aparecerá en esta agenda.</p><a class="button secondary-button" href="{% url 'appointment_create' %}">Agendar una cita</a></div>
+    {% endfor %}
+  </section>
+  <aside class="dashboard-side">
+    <section class="panel-card shortcut-panel">
+      <div class="panel-heading"><div><span class="eyebrow">ACCESOS RÁPIDOS</span><h2>¿Qué necesitas hacer?</h2></div></div>
+      <a class="shortcut-row" href="{% url 'patient_create' %}"><span class="shortcut-icon teal-icon">＋</span><span><strong>Nuevo paciente</strong><small>Registrar en SADiR</small></span><b>→</b></a>
+      <a class="shortcut-row" href="{% url 'appointment_create' %}"><span class="shortcut-icon blue-icon">▦</span><span><strong>Agendar cita</strong><small>Organizar una atención</small></span><b>→</b></a>
+      <a class="shortcut-row" href="{% url 'patient_list' %}"><span class="shortcut-icon violet-icon">▧</span><span><strong>Radiografías</strong><small>Registrar por paciente</small></span><b>→</b></a>
+      <a class="shortcut-row" href="{% url 'whatsapp_dashboard' %}"><span class="shortcut-icon teal-icon">◌</span><span><strong>WhatsApp</strong><small>Mensajes y conexión</small></span><b>→</b></a>
+    </section>
+    <section class="location-mini">
+      <div class="location-mini-copy"><span class="eyebrow">NOS ENCUENTRAS EN</span><strong>Clínica Niño Jesús</strong><span>Zona 16 de Julio · El Alto</span><a href="{% url 'clinic_location' %}">Abrir mapa <b>↗</b></a></div>
+      <span class="location-pin-art">⌖</span>
+    </section>
+  </aside>
+</div>
+<section class="privacy-strip"><span>✦</span><p><strong>Atención responsable</strong><br>La información clínica es confidencial. Los análisis asistidos por IA requieren revisión de un profesional.</p><a href="{% url 'whatsapp_dashboard' %}">WhatsApp →</a></section>
+{% endblock %}

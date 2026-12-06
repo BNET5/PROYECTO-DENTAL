@@ -1,0 +1,89 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{% block bodyclass %}{{ block.super }} admin-index{% endblock %}
+{% block content_title %}{% endblock %}
+{% block content %}
+<div class="admin-dashboard">
+  <header class="admin-welcome">
+    <span class="admin-eyebrow">PANEL DE CONTROL</span>
+    <h1>Administración</h1>
+    <p>Gestiona usuarios y registros del sistema desde aquí. Elige una sección para consultar o actualizar su información.</p>
+  </header>
+
+  <section class="admin-help-panel" aria-label="Guía de administración">
+    <span class="admin-help-icon" aria-hidden="true">i</span>
+    <div><strong>¿Qué puedes hacer aquí?</strong><p>Busca un registro, ábrelo para ver sus detalles y usa las acciones disponibles para administrarlo. Los datos clínicos solo deben modificarse por personal autorizado.</p></div>
+  </section>
+
+  {% if app_list %}
+  <div class="admin-section-heading"><div><span class="admin-eyebrow">SECCIONES</span><h2>Herramientas disponibles</h2></div></div>
+  <div class="admin-app-grid">
+    {% for app in app_list %}
+    <section class="admin-app-card" data-app="{{ app.app_label }}">
+      <div class="admin-app-heading">
+        <span class="admin-app-icon" aria-hidden="true">
+          {% if app.app_label == "accounts" %}♙
+          {% elif app.app_label == "patients" %}◉
+          {% elif app.app_label == "appointments" %}▦
+          {% elif app.app_label == "medical_records" %}▤
+          {% elif app.app_label == "odontograms" %}✳
+          {% elif app.app_label == "treatments" %}＋
+          {% elif app.app_label == "radiographs" %}▧
+          {% elif app.app_label == "whatsapp" %}◌
+          {% elif app.app_label == "audit" %}◷
+          {% else %}⚙{% endif %}
+        </span>
+        <div><h2>{{ app.name }}</h2>
+          <p>
+            {% if app.app_label == "accounts" %}Controla las cuentas y el acceso del equipo.
+            {% elif app.app_label == "patients" %}Consulta el directorio y los datos de pacientes.
+            {% elif app.app_label == "appointments" %}Consulta las citas registradas en SADiR.
+            {% elif app.app_label == "medical_records" %}Administra historias y sus versiones.
+            {% elif app.app_label == "odontograms" %}Consulta los hallazgos del odontograma.
+            {% elif app.app_label == "treatments" %}Consulta los tratamientos registrados.
+            {% elif app.app_label == "radiographs" %}Consulta radiografías y revisiones profesionales.
+            {% elif app.app_label == "whatsapp" %}Revisa consentimientos y mensajes registrados.
+            {% elif app.app_label == "audit" %}Consulta el historial de acciones del sistema.
+            {% elif app.app_label == "auth" %}Administra grupos y permisos de acceso.
+            {% else %}Administra los registros de esta sección.{% endif %}
+          </p>
+        </div>
+      </div>
+      <ul class="admin-model-list">
+        {% for model in app.models %}
+        <li>
+          {% if model.admin_url %}
+          <a href="{{ model.admin_url }}">
+            <span>
+              {% if model.object_name == "User" %}Usuarios y cuentas de acceso
+              {% elif model.object_name == "Patient" %}Pacientes
+              {% elif model.object_name == "Appointment" %}Citas
+              {% elif model.object_name == "MedicalRecord" %}Historias clínicas
+              {% elif model.object_name == "MedicalRecordVersion" %}Versiones de historia clínica
+              {% elif model.object_name == "OdontogramFinding" %}Hallazgos del odontograma
+              {% elif model.object_name == "Treatment" %}Tratamientos
+              {% elif model.object_name == "Radiograph" %}Radiografías
+              {% elif model.object_name == "RadiographReview" %}Revisiones profesionales
+              {% elif model.object_name == "WhatsAppConsent" %}Consentimientos de WhatsApp
+              {% elif model.object_name == "WhatsAppMessage" %}Mensajes de WhatsApp
+              {% elif model.object_name == "AuditEvent" %}Registro de actividad
+              {% elif model.object_name == "Group" %}Grupos y permisos
+              {% else %}{{ model.name }}{% endif %}
+            </span>
+            <span class="admin-open-label">Abrir →</span>
+          </a>
+          {% else %}
+          <span class="admin-model-disabled">{{ model.name }}</span>
+          {% endif %}
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endfor %}
+  </div>
+  {% else %}
+  <section class="admin-empty-state"><strong>No hay secciones disponibles</strong><p>Tu cuenta no tiene permisos de administración configurados.</p></section>
+  {% endif %}
+</div>
+{% endblock %}
+{% block sidebar %}{% endblock %}

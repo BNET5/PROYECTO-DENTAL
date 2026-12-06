@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Cargar radiografía · SADiR{% endblock %}
+{% block breadcrumb %}Radiografías / Cargar{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">EXPEDIENTE ODONTOLÓGICO</span><h1>Cargar radiografía</h1><p class="page-intro">Paciente: {{ patient.first_name }} {{ patient.last_name }}</p></div></div>
+<section class="integration-warning"><span class="warning-symbol">i</span><p>Se aceptan archivos DICOM, JPEG, PNG o TIFF de hasta 20 MB. Los DICOM legibles se muestran como vista previa y el original se conserva de forma privada. La vista previa no es un diagnóstico; el análisis de caries por IA requiere un proveedor clínico autorizado.</p></section>
+<form class="panel-card form-card upload-card" method="post" enctype="multipart/form-data">
+  {% csrf_token %}
+  {% for field in form %}
+  <div class="field">
+    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+    {% if field.name == "image" %}<input type="file" name="image" id="{{ field.id_for_label }}" accept="image/jpeg,image/png,image/tiff,application/dicom,.dcm,.dicom" required>{% else %}{{ field }}{% endif %}
+    {% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}
+  </div>
+  {% endfor %}
+  {% if form.non_field_errors %}<div class="alert error">{{ form.non_field_errors }}</div>{% endif %}
+  <div class="actions"><a class="button" href="{% url 'radiograph_list' patient.pk %}">Cancelar</a><button class="button primary" type="submit">Guardar en expediente</button></div>
+</form>
+{% endblock %}

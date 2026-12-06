@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Expediente · SADiR{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">EXPEDIENTE DEL PACIENTE</p><h1>{{ patient.first_name }} {{ patient.last_name }}</h1></div></div>
+<section class="card detail-grid">
+  <div><span>Documento</span><strong>{{ patient.document_number }}</strong></div>
+  <div><span>Teléfono</span><strong>{{ patient.phone|default:"No registrado" }}</strong></div>
+  <div><span>Correo</span><strong>{{ patient.email|default:"No registrado" }}</strong></div>
+  <div><span>Fecha de nacimiento</span><strong>{{ patient.birth_date|default:"No registrada" }}</strong></div>
+</section>
+<div class="actions"><a class="button" href="{% url 'patient_edit' patient.pk %}">Editar datos</a></div>
+{% if user.is_superuser or user.role == "administrator" or user.role == "dentist" %}
+  <div class="actions">
+    <a class="button primary" href="{% url 'record_detail' patient.pk %}">Historia clínica</a>
+    <a class="button" href="{% url 'odontogram_detail' patient.pk %}">Odontograma</a>
+    <a class="button" href="{% url 'treatment_list' patient.pk %}">Tratamientos</a>
+    <a class="button" href="{% url 'radiograph_list' patient.pk %}">Radiografías</a>
+  </div>
+{% endif %}
+{% if user.is_superuser or user.role == "administrator" or user.role == "receptionist" %}
+<section class="panel-card consent-card">
+  <div class="panel-heading"><div><span class="eyebrow">COMUNICACIONES</span><h2>Consentimiento de WhatsApp</h2></div>
+    {% if has_whatsapp_consent %}<span class="consent-status active">Consentimiento registrado</span>{% else %}<span class="consent-status inactive">Sin consentimiento vigente</span>{% endif %}
+  </div>
+  <p>Registrar solo después de recibir autorización expresa del paciente. Mensajes administrativos de citas; no información clínica.</p>
+  {% if whatsapp_consent %}<small>Último registro: {{ whatsapp_consent.recorded_at|date:"d/m/Y H:i" }} · {{ whatsapp_consent.recorded_by|default:"Baja solicitada por WhatsApp" }}</small>{% endif %}
+  {% if has_whatsapp_consent %}
+  <form method="post" action="{% url 'whatsapp_consent' patient.pk %}" class="consent-actions">
+    {% csrf_token %}<button class="button" type="submit" name="action" value="revoke">Revocar consentimiento</button>
+  </form>
+  {% else %}
+  <form method="post" action="{% url 'whatsapp_consent' patient.pk %}" class="consent-actions">
+    {% csrf_token %}
+    <label class="consent-check"><input type="checkbox" name="confirm_consent" value="on" required> Confirmo que el paciente autorizó recibir mensajes administrativos por WhatsApp.</label>
+    <button class="button primary" type="submit" name="action" value="grant">Registrar consentimiento</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

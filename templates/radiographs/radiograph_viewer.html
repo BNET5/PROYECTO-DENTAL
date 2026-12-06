@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Visor radiográfico · SADiR{% endblock %}
+{% block breadcrumb %}Radiografías / Visor{% endblock %}
+{% block extra_head %}<meta name="robots" content="noindex,nofollow"><link rel="stylesheet" href="{% static 'css/radiograph_viewer.css' %}">{% endblock %}
+{% block content %}
+<div class="viewer-heading">
+  <div><a class="viewer-back" href="{{ list_url }}">← Volver a radiografías</a><h1>Visor radiográfico</h1><p>{{ patient.first_name }} {{ patient.last_name }} · {{ radiograph.get_radiograph_type_display }} · {{ radiograph.uploaded_at|date:"d/m/Y H:i" }}</p></div>
+  <span class="analysis-status">{{ radiograph.get_analysis_status_display }}</span>
+</div>
+{% if radiograph.is_synthetic %}<div class="synthetic-banner"><strong>CASO SINTÉTICO DE DEMOSTRACIÓN · NO CLÍNICO</strong><span>Imagen generada por computadora. No representa anatomía real, no tiene etiquetas de referencia y no sirve para entrenar ni medir el desempeño de un modelo.</span></div>{% endif %}
+<div class="viewer-layout" data-radiograph-viewer>
+  <section class="viewer-workspace" aria-label="Área de visualización radiográfica">
+    <div class="viewer-toolbar" aria-label="Herramientas de imagen">
+      <button type="button" data-viewer-action="zoom-out" title="Alejar">−</button><button type="button" data-viewer-action="zoom-in" title="Acercar">＋</button>
+      <span data-viewer-zoom>100 %</span><span class="toolbar-divider"></span>
+      <button type="button" data-viewer-action="rotate-left" title="Girar a la izquierda">↶</button><button type="button" data-viewer-action="rotate-right" title="Girar a la derecha">↷</button>
+      <button type="button" data-viewer-action="flip" title="Invertir horizontalmente">⇋</button><button type="button" data-viewer-action="contrast" title="Alternar contraste">◐ Contraste</button>
+      <button type="button" data-viewer-action="fit" title="Restablecer vista">Ajustar</button>
+    </div>
+    <div class="viewer-canvas" data-viewer-canvas>
+      <div class="viewer-image-wrap" data-viewer-image-wrap>
+        <img data-radiograph-image src="{{ image_url }}" alt="{{ radiograph.get_radiograph_type_display }} de demostración radiográfica" draggable="false">
+        <svg data-prediction-overlay viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Señalamientos experimentales del modelo">
+          {% for prediction in radiograph.analysis_predictions %}
+            {% if prediction.box %}<rect class="prediction-box" data-prediction-index="{{ forloop.counter0 }}" data-x="{{ prediction.box.x }}" data-y="{{ prediction.box.y }}" data-width="{{ prediction.box.width }}" data-height="{{ prediction.box.height }}" x="0" y="0" width="0" height="0"></rect>{% endif %}
+            {% if prediction.polygon %}<polygon class="prediction-box" data-prediction-index="{{ forloop.counter0 }}" data-points="{% for point in prediction.polygon %}{{ point.0 }},{{ point.1 }}{% if not forloop.last %};{% endif %}{% endfor %}" points=""></polygon>{% endif %}
+          {% endfor %}
+        </svg>
+      </div>
+      <div class="viewer-empty" data-viewer-loading>Abriendo imagen privada…</div>
+    </div>
+    <div class="viewer-footer"><span>{{ radiograph.get_file_format_display }} · Original conservado sin cambios</span><span>Arrastra la imagen para desplazarla</span></div>
+  </section>
+
+  <aside class="viewer-sidebar">
+    <section class="viewer-side-section">
+      <div class="viewer-section-title"><div><span class="eyebrow">REVISIÓN ASISTIDA</span><h2>Análisis de imagen</h2></div><span class="viewer-count">{{ radiograph.analysis_predictions|length }}</span></div>
+      {% if ai_configured %}
+        <p class="viewer-provider">Proveedor configurado: <strong>Roboflow Cloud</strong><br><small>Inferencia externa experimental; puede consumir créditos.</small></p>
+        <form method="post" action="{{ analyze_url }}" class="viewer-analysis-form">
+          {% csrf_token %}
+          <label class="viewer-consent"><input type="checkbox" name="confirm_external_consent" value="on" required>Confirmo que existe autorización para compartir esta imagen con el proveedor externo.</label>
+          <button class="button primary" type="submit" {% if radiograph.analysis_status == "processing" %}disabled{% endif %}>{% if radiograph.analysis_status == "processing" %}Análisis en curso…{% else %}Analizar esta radiografía{% endif %}</button>
+        </form>
+      {% else %}<p class="viewer-muted">El proveedor de análisis experimental no está configurado.</p>{% endif %}
+      <p class="viewer-model-honesty">YOLO local: no hay pesos dentales entrenados y verificados en este proyecto. No se simula ni se presenta como activo.</p>
+      {% if radiograph.analysis_status == "processing" %}<a class="button viewer-refresh" href="{{ request.path }}">Actualizar resultado</a>{% endif %}
+      {% if radiograph.analysis_status == "error" %}<p class="viewer-error">{{ radiograph.analysis_error }}</p>{% endif %}
+    </section>
+
+    <section class="viewer-side-section detection-section">
+      <div class="viewer-tabs"><span class="active">Señalamientos</span><a href="{{ review_url }}">Revisión profesional</a></div>
+      {% if radiograph.analysis_status == "completed" %}
+        <p class="viewer-model-meta">{{ radiograph.analysis_model_id }} · {{ radiograph.analyzed_at|date:"d/m/Y H:i" }}</p>
+        <div class="detection-list">
+          {% for prediction in radiograph.analysis_predictions %}
+            <button type="button" class="detection-item" data-select-prediction="{{ forloop.counter0 }}"><span class="detection-number">{{ forloop.counter }}</span><span><strong>{{ prediction.class }}</strong><small>Confianza estimada: {{ prediction.confidence|floatformat:2 }} ({% widthratio prediction.confidence 1 100 %} %)</small></span><span class="detection-arrow">↗</span></button>
+          {% empty %}<p class="viewer-empty-result">El modelo no devolvió señalamientos. Esto no descarta caries ni otra condición.</p>{% endfor %}
+        </div>
+      {% else %}<p class="viewer-muted">Aún no hay resultados para esta imagen. Abre el informe solo después de completar un análisis.</p>{% endif %}
+      <p class="viewer-disclaimer">Los señalamientos son experimentales y no son diagnósticos. El odontólogo debe interpretar la radiografía completa.</p>
+    </section>
+
+    <section class="viewer-side-section viewer-manual-link">
+      <span class="eyebrow">VINCULACIÓN MANUAL</span><h3>Relacionar con una pieza FDI</h3>
+      <label for="viewer-tooth">Pieza observada por el profesional</label>
+      <select id="viewer-tooth"><option value="">Selecciona una pieza</option>{% for number, label in tooth_choices %}<option value="{{ number }}">{{ number }}</option>{% endfor %}</select>
+      <a class="button secondary disabled-link" data-finding-link href="{{ finding_url }}" aria-disabled="true">Registrar hallazgo odontológico</a>
+      <small>La IA no identifica ni asigna automáticamente piezas FDI.</small>
+    </section>
+
+    {% if radiograph.analysis_status == "completed" %}
+      {% if claude_configured %}<section class="viewer-side-section"><form method="post" action="{{ report_url }}" class="viewer-analysis-form">{% csrf_token %}<label class="viewer-consent"><input type="checkbox" name="confirm_claude_consent" value="on" required>Autorizo enviar a Anthropic solo las etiquetas del análisis, sin nombre, documento ni imagen.</label><button class="button secondary" type="submit">Generar resumen en español</button></form></section>{% endif %}
+      <a class="viewer-download" href="{{ report_url }}">Descargar informe de revisión PDF</a>
+    {% endif %}
+    <a class="viewer-download" href="{{ download_url }}">Descargar radiografía original</a>
+    {% if radiograph.integrity_record %}<p class="viewer-integrity">Registro SHA-256: {% if integrity_verified %}verificado{% else %}alterado{% endif %}</p>{% endif %}
+  </aside>
+</div>
+{% endblock %}
+{% block extra_scripts %}<script src="{% static 'js/radiograph_viewer.js' %}" defer></script>{% endblock %}

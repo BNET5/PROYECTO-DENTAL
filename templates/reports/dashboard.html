@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Reportes e indicadores · SADiR{% endblock %}
+{% block breadcrumb %}Reportes e indicadores{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><p class="eyebrow">GESTIÓN CLÍNICA</p><h1>Reportes e indicadores</h1><p class="page-intro">Resumen agregado del periodo. No incluye datos identificables de pacientes.</p></div>
+  <a class="button secondary" href="{% url 'report_csv' %}?from={{ start|date:'Y-m-d' }}&to={{ end|date:'Y-m-d' }}">Descargar CSV</a>
+</div>
+<form class="card form-card" method="get">
+  <div class="form-grid">
+    <div class="field"><label for="id_from">Desde</label><input id="id_from" type="date" name="from" value="{{ start|date:'Y-m-d' }}"></div>
+    <div class="field"><label for="id_to">Hasta</label><input id="id_to" type="date" name="to" value="{{ end|date:'Y-m-d' }}"></div>
+  </div>
+  <button class="button primary" type="submit">Actualizar</button>
+</form>
+<div class="metric-grid">
+  <article class="metric-card"><span class="metric-label">Pacientes activos</span><strong>{{ metrics.active_patients }}</strong></article>
+  <article class="metric-card"><span class="metric-label">Pacientes nuevos en el periodo</span><strong>{{ metrics.new_patients }}</strong></article>
+  <article class="metric-card"><span class="metric-label">Citas</span><strong>{{ metrics.appointment_total }}</strong></article>
+  <article class="metric-card"><span class="metric-label">Asistencia confirmada</span><strong>{{ metrics.attendance_rate }}%</strong><span class="metric-foot">Atendidas / (atendidas + inasistencias)</span></article>
+  <article class="metric-card"><span class="metric-label">Tratamientos</span><strong>{{ metrics.treatment_total }}</strong></article>
+  <article class="metric-card"><span class="metric-label">Costos de tratamientos completados</span><strong>Bs {{ metrics.completed_treatment_cost|floatformat:2 }}</strong></article>
+  <article class="metric-card"><span class="metric-label">Radiografías cargadas</span><strong>{{ metrics.radiograph_total }}</strong></article>
+</div>
+<div class="dashboard-columns">
+  <section class="panel-card"><div class="panel-heading"><h2>Estado de citas</h2></div>
+    {% for label, total in metrics.appointment_rows %}<div class="appointment-row"><span>{{ label }}</span><strong>{{ total }}</strong></div>{% endfor %}
+  </section>
+  <section class="panel-card"><div class="panel-heading"><h2>Estado de tratamientos</h2></div>
+    {% for label, total in metrics.treatment_rows %}<div class="appointment-row"><span>{{ label }}</span><strong>{{ total }}</strong></div>{% endfor %}
+  </section>
+  <section class="panel-card"><div class="panel-heading"><h2>Estado de análisis radiográficos</h2></div>
+    {% for label, total in metrics.radiograph_rows %}<div class="appointment-row"><span>{{ label }}</span><strong>{{ total }}</strong></div>{% endfor %}
+    <p class="disclaimer">Estos conteos describen el uso del sistema; no representan precisión diagnóstica ni validación clínica del modelo.</p>
+  </section>
+</div>
+{% endblock %}

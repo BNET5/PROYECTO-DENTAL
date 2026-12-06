@@ -1,0 +1,82 @@
+{% load static %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b262c">
+  <title>{% block title %}SADiR{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/sadir.css' %}?v=20261116-password-reset">
+  <script src="{% static 'js/sadir.js' %}" defer></script>
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <div class="app-layout">
+    <aside class="sidebar">
+      <a class="brand" href="{% url 'dashboard' %}" aria-label="SADiR, inicio">
+        <span class="brand-mark">S</span>
+        <span class="brand-copy"><strong>SADiR</strong><small>CLÍNICA DIGITAL</small></span>
+      </a>
+      <div class="sidebar-label">ESPACIO DE TRABAJO</div>
+      <nav class="side-nav" aria-label="Navegación principal">
+        <a class="nav-link {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'dashboard' %}" aria-label="Inicio"><span class="nav-icon">⌂</span>Inicio</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'patient_list' or request.resolver_match.url_name == 'patient_create' or request.resolver_match.url_name == 'patient_detail' or request.resolver_match.url_name == 'patient_edit' or request.resolver_match.url_name == 'record_detail' or request.resolver_match.url_name == 'record_edit' or request.resolver_match.url_name == 'odontogram_detail' or request.resolver_match.url_name == 'finding_create' or request.resolver_match.url_name == 'treatment_list' or request.resolver_match.url_name == 'treatment_create' or request.resolver_match.url_name == 'radiograph_list' or request.resolver_match.url_name == 'radiograph_upload' or request.resolver_match.url_name == 'radiograph_review' %}active{% endif %}" href="{% url 'patient_list' %}" aria-label="Pacientes y expedientes"><span class="nav-icon">◉</span>Pacientes</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'appointment_list' or request.resolver_match.url_name == 'appointment_create' %}active{% endif %}" href="{% url 'appointment_list' %}" aria-label="Agenda de citas"><span class="nav-icon">▦</span>Agenda</a>
+      </nav>
+      <div class="sidebar-label secondary-label">SISTEMA</div>
+      <nav class="side-nav" aria-label="Herramientas del sistema">
+        <a class="nav-link {% if request.resolver_match.url_name == 'whatsapp_dashboard' %}active{% endif %}" href="{% url 'whatsapp_dashboard' %}" aria-label="WhatsApp"><span class="nav-icon">◌</span>WhatsApp</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'clinic_location' %}active{% endif %}" href="{% url 'clinic_location' %}" aria-label="Ubicación"><span class="nav-icon">⌖</span>Ubicación</a>
+        {% if user.is_superuser or user.role == "administrator" %}
+        <a class="nav-link" href="{% url 'admin:index' %}"><span class="nav-icon">⚙</span>Administración</a>
+        {% endif %}
+      </nav>
+      <div class="sidebar-spacer"></div>
+      <div class="clinic-mini">
+        <span class="clinic-pin">⌖</span>
+        <div><strong>Niño Jesús</strong><small>Zona 16 de Julio · El Alto</small></div>
+        <a href="{% url 'clinic_location' %}" aria-label="Ver ubicación">↗</a>
+      </div>
+      <div class="sidebar-user">
+        <span class="avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+        <span class="user-identity"><strong>{{ user.get_full_name|default:user.username }}</strong><small>{{ user.get_role_display }}</small></span>
+        <form method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <button class="logout-button" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión">↗</button>
+        </form>
+      </div>
+    </aside>
+    <div class="main-column">
+      <header class="topbar">
+        <a class="topbar-back" href="{% url 'dashboard' %}" data-back-link aria-label="Volver a la pantalla anterior">
+          <span aria-hidden="true">←</span><span>Volver</span>
+        </a>
+        <div class="topbar-right">
+          <span class="topbar-date">{{ current_date|date:"l, d F Y" }}</span>
+          <span class="avatar top-avatar">{{ user.first_name|default:user.username|slice:":1"|upper }}</span>
+        </div>
+      </header>
+  {% else %}
+  <div class="login-layout">
+    <div class="login-decoration"><div class="login-logo"><span class="brand-mark">S</span><span>SADiR</span></div><div class="login-message"><span class="eyebrow">CLÍNICA ODONTOLÓGICA NIÑO JESÚS</span><h2>Una atención más conectada.</h2><p>Gestión clínica y administrativa en un solo espacio.</p></div><span class="login-location">⌖ &nbsp; El Alto, Bolivia</span></div>
+    <div class="login-main">
+  {% endif %}
+  <main class="{% if user.is_authenticated %}container{% else %}login-content{% endif %}">
+    {% for message in messages %}
+      <div class="alert {{ message.tags }}"><span>{{ message }}</span><button type="button" class="alert-close" aria-label="Cerrar">×</button></div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  {% if user.is_authenticated %}
+      <footer class="footer"><span>SADiR · Gestión clínica odontológica</span><span>Clínica Odontológica Niño Jesús · El Alto, Bolivia</span></footer>
+    </div>
+  </div>
+  {% else %}
+      <p class="login-footnote">Acceso exclusivo para personal autorizado.</p>
+    </div>
+  </div>
+  {% endif %}
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

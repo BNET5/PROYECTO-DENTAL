@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Tratamientos · SADiR{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">TRATAMIENTOS</p><h1>{{ patient.first_name }} {{ patient.last_name }}</h1></div><a class="button primary" href="{% url 'treatment_create' patient.pk %}">Nuevo tratamiento</a></div>
+<div class="card table-wrap"><table>
+  <thead><tr><th>Fecha</th><th>Tratamiento</th><th>Pieza FDI</th><th>Estado</th><th>Costo</th><th>Profesional</th></tr></thead>
+  <tbody>{% for treatment in treatments %}
+    <tr><td>{{ treatment.treatment_date|date:"d/m/Y" }}</td><td>{{ treatment.name }}</td><td>{{ treatment.tooth_number|default:"—" }}</td><td>{{ treatment.get_status_display }}</td><td>{{ treatment.cost|default:"—" }}</td><td>{{ treatment.professional }}</td></tr>
+  {% empty %}<tr><td colspan="6">No hay tratamientos registrados.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

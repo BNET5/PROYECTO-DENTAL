@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if appointment %}Editar cita{% else %}Nueva cita{% endif %} · SADiR{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">AGENDA</p><h1>{% if appointment %}Editar cita{% else %}Nueva cita{% endif %}</h1></div></div>
+<form class="card form-card" method="post">
+  {% csrf_token %}
+  {% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% for error in field.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</div>{% endfor %}
+  {% if form.non_field_errors %}<div class="alert error">{{ form.non_field_errors }}</div>{% endif %}
+  <p class="disclaimer">La agenda evita cruces de horario para el mismo odontólogo. Los avisos externos no están habilitados.</p>
+  <div class="actions"><a class="button" href="{% url 'appointment_list' %}">Cancelar</a><button class="button primary" type="submit">{% if appointment %}Guardar cambios{% else %}Guardar cita{% endif %}</button></div>
+</form>
+{% endblock %}

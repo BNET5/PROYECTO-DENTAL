@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Iniciar sesión · SADiR{% endblock %}
+{% block content %}
+<section class="login-card">
+  <span class="login-kicker">BIENVENIDO/A</span>
+  <h1>Iniciar sesión</h1>
+  <p>Ingresa tus credenciales para continuar.</p>
+  {% if form.errors %}<div class="alert error">No se pudo iniciar sesión. Revisa el usuario y la contraseña.</div>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label for="{{ form.username.id_for_label }}">Usuario</label>
+    {{ form.username.as_widget|safe }}
+    <label for="{{ form.password.id_for_label }}">Contraseña</label>
+    {{ form.password.as_widget|safe }}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+    <button class="button primary full" type="submit">Entrar al sistema <span>→</span></button>
+  </form>
+  <a class="login-recovery-link" href="{% url 'password_reset' %}">¿Olvidaste tu contraseña?</a>
+  <div class="login-secure"><span>●</span> Conexión local · acceso protegido</div>
+</section>
+{% endblock %}

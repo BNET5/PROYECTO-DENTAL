@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Radiografías · SADiR{% endblock %}
+{% block breadcrumb %}Radiografías / {{ patient.first_name }}{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">EXPEDIENTE ODONTOLÓGICO</span><h1>Radiografías</h1><p class="page-intro">{{ patient.first_name }} {{ patient.last_name }} · Documento {{ patient.document_number }}</p></div>
+  <a class="button primary" href="{% url 'radiograph_upload' patient.pk %}">＋ Cargar radiografía</a>
+</div>
+<form method="post" action="{% url 'radiograph_training_export' %}" class="training-export-form">
+  {% csrf_token %}
+  <input type="hidden" name="patient_pk" value="{{ patient.pk }}">
+  <label class="consent-check"><input type="checkbox" name="confirm_export" value="on" required>Confirmo que descargaré un conjunto de entrenamiento con casos autorizados y revisados por odontología.</label>
+  <button class="button secondary" type="submit">Exportar conjunto para entrenamiento</button>
+  <small>Descarga los casos autorizados de la clínica en formato COCO. No entrena ni publica un modelo automáticamente.</small>
+</form>
+<section class="integration-warning"><span class="warning-symbol">!</span><p><strong>Los archivos DICOM, JPEG y PNG se guardan en el expediente privado del paciente.</strong><br>El análisis experimental se ejecuta en Roboflow Cloud solo cuando el personal confirma la autorización para compartir esa imagen. Sus resultados son orientativos y requieren revisión profesional.</p></section>
+<section class="integration-warning"><p><strong>Integridad de análisis SHA-256:</strong> {% if integrity_verified %}cadena verificada{% else %}se detectó una alteración en la cadena{% endif %}. El hash permite detectar cambios en los registros.</p></section>
+{% if not ai_configured %}
+<section class="setup-reminder radiograph-ai-setup"><strong>Análisis de IA sin configurar</strong><span>Para habilitarlo, añade <code>ROBOFLOW_API_KEY</code> y <code>ROBOFLOW_MODEL_ID=proyecto/version</code> al archivo privado <code>.env</code> y reinicia SADiR.</span><span>Usa un modelo que haya sido entrenado y probado con radiografías dentales. La inferencia en la nube puede consumir créditos.</span></section>
+{% endif %}
+<div class="radiograph-grid">
+  {% for image in radiographs %}
+  <article class="radiograph-card">
+    <a class="radiograph-preview" href="{% url 'radiograph_detail' image.pk %}">
+      <img src="{% url 'radiograph_image' image.pk %}" alt="{{ image.get_radiograph_type_display }} de {{ patient.first_name }} {{ patient.last_name }}" loading="lazy">
+    </a>
+    <div class="radiograph-card-body">
+      <div><span class="eyebrow">{{ image.get_radiograph_type_display }} · {{ image.get_file_format_display }}</span><span class="analysis-status">{{ image.get_analysis_status_display }}</span></div>
+      {% if image.is_synthetic %}<p class="synthetic-warning">CASO SINTÉTICO DE PRUEBA · NO CLÍNICO</p>{% endif %}
+      <small>{{ image.uploaded_at|date:"d/m/Y H:i" }} · {{ image.uploaded_by }}</small>
+      {% if image.notes %}<p>{{ image.notes }}</p>{% endif %}
+      {% if image.review %}
+      <p class="review-status">Revisada por {{ image.review.reviewed_by }} · {{ image.review.reviewed_at|date:"d/m/Y H:i" }}{% if image.review.training_consent_confirmed and image.review.training_image_clear %} · Autorizada para entrenamiento{% else %} · No autorizada para entrenamiento{% endif %}</p>
+      {% endif %}
+      <a class="button primary radiograph-open-viewer" href="{% url 'radiograph_detail' image.pk %}">Abrir visor y análisis</a>
+      <form method="post" action="{% url 'radiograph_delete' image.pk %}" onsubmit="return confirm('¿Eliminar permanentemente esta radiografía del expediente?')">
+        {% csrf_token %}<input type="hidden" name="confirm_delete" value="on">
+        <button class="button" type="submit">Eliminar radiografía</button>
+      </form>
+    </div>
+  </article>
+  {% empty %}
+  <div class="panel-card radiograph-empty"><span class="empty-icon">▧</span><strong>No hay radiografías cargadas</strong><p>Sube una imagen para guardarla de forma privada en este expediente.</p><a class="button primary" href="{% url 'radiograph_upload' patient.pk %}">Cargar primera radiografía</a></div>
+  {% endfor %}
+</div>
+{% endblock %}

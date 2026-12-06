@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Historia clínica · SADiR{% endblock %}
+{% block content %}
+<div class="page-heading"><div><p class="eyebrow">HISTORIA CLÍNICA · {{ patient.document_number }}</p><h1>{{ patient.first_name }} {{ patient.last_name }}</h1></div>
+<a class="button primary" href="{% url 'record_edit' patient.pk %}">{% if record %}Actualizar historia{% else %}Crear historia{% endif %}</a></div>
+{% if record %}
+  <section class="card record-card">
+    <div><h2>Antecedentes médicos</h2><p>{{ record.medical_history|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Antecedentes odontológicos</h2><p>{{ record.dental_history|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Alergias</h2><p>{{ record.allergies|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Medicamentos</h2><p>{{ record.medications|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Motivo de consulta</h2><p>{{ record.reason_for_visit|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Problema actual</h2><p>{{ record.current_problem|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Examen clínico</h2><p>{{ record.clinical_exam|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Plan de tratamiento</h2><p>{{ record.treatment_plan|linebreaksbr|default:"Sin registro" }}</p></div>
+    <div><h2>Observaciones</h2><p>{{ record.notes|linebreaksbr|default:"Sin registro" }}</p></div>
+    <h2>Antecedentes de versiones</h2>
+    {% for version in versions %}<p>Versión del {{ version.created_at }} · {{ version.changed_by }}</p>{% empty %}<p>Sin versiones anteriores.</p>{% endfor %}
+  </section>
+{% else %}
+  <section class="notice"><p>Este paciente aún no tiene una historia clínica registrada.</p></section>
+{% endif %}
+<p class="disclaimer">La historia clínica debe ser completada y validada por el profesional responsable.</p>
+{% endblock %}
