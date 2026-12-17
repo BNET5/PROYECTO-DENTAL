@@ -22,8 +22,8 @@
   <div class="panel-heading"><div><span class="eyebrow">COMUNICACIONES</span><h2>Consentimiento de WhatsApp</h2></div>
     {% if has_whatsapp_consent %}<span class="consent-status active">Consentimiento registrado</span>{% else %}<span class="consent-status inactive">Sin consentimiento vigente</span>{% endif %}
   </div>
-  <p>Registrar solo después de recibir autorización expresa del paciente. Mensajes administrativos de citas; no información clínica.</p>
-  {% if whatsapp_consent %}<small>Último registro: {{ whatsapp_consent.recorded_at|date:"d/m/Y H:i" }} · {{ whatsapp_consent.recorded_by|default:"Baja solicitada por WhatsApp" }}</small>{% endif %}
+  <p>Registra esta autorización antes de abrir un recordatorio manual por WhatsApp. El mensaje solo contiene datos de la cita, nunca información clínica.</p>
+  {% if whatsapp_consent %}<small>Último registro: {{ whatsapp_consent.recorded_at|date:"d/m/Y H:i" }} · {{ whatsapp_consent.recorded_by|default:"Registro de autorización" }}</small>{% endif %}
   {% if has_whatsapp_consent %}
   <form method="post" action="{% url 'whatsapp_consent' patient.pk %}" class="consent-actions">
     {% csrf_token %}<button class="button" type="submit" name="action" value="revoke">Revocar consentimiento</button>

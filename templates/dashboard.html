@@ -31,6 +31,7 @@
   </a>
   {% endif %}
 </div>
+{% include "dashboard_reminders.html" %}
 {% if user.is_superuser or user.role == "administrator" or user.role == "dentist" %}<section class="panel-card"><div class="panel-heading"><div><span class="eyebrow">INDICADORES</span><h2>Actividad de la clínica</h2></div><a class="subtle-link" href="{% url 'report_dashboard' %}">Abrir reportes</a></div><p>Consulta citas, tratamientos y actividad radiográfica por periodo.</p></section>{% endif %}
 <div class="dashboard-columns">
   <section class="panel-card appointments-panel">

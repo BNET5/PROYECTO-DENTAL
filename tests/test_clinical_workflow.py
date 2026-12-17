@@ -1,6 +1,4 @@
 import base64
-import hashlib
-import hmac
 import io
 import json
 import os
@@ -9,6 +7,7 @@ import tempfile
 import zipfile
 from datetime import timedelta
 from pathlib import Path
+from urllib.parse import unquote_plus
 from unittest.mock import patch
 
 from django.core import mail
@@ -38,10 +37,8 @@ from odontograms.models import OdontogramFinding
 from patients.models import Patient
 from radiographs.models import AITransferConsent, Radiograph, RadiographReview
 from treatments.models import Treatment
-from whatsapp.client import WhatsAppAPIError, send_template_message
-from whatsapp.configuration import WhatsAppConfiguration
-from whatsapp.models import WhatsAppConsent, WhatsAppMessage
-from whatsapp.services import send_appointment_reminder
+from whatsapp.models import WhatsAppConsent
+from whatsapp.services import prepare_manual_reminder
 
 
 class ClinicalWorkflowTests(TransactionTestCase):
@@ -507,39 +504,28 @@ class ClinicalWorkflowTests(TransactionTestCase):
         self.assertContains(response, "google.com/maps/search")
         self.assertContains(response, "-16.4944599")
 
-    def test_whatsapp_page_reports_unconfigured_api_without_simulation(self):
+    def test_whatsapp_page_lists_manual_reminders_without_meta_api(self):
+        self.patient.phone = "68000000"
+        self.patient.save(update_fields=("phone",))
+        WhatsAppConsent.objects.create(
+            patient=self.patient,
+            consented=True,
+            recorded_by=self.receptionist,
+        )
+        Appointment.objects.create(
+            patient=self.patient,
+            dentist=self.dentist,
+            scheduled_at=timezone.now() + timedelta(days=2),
+            reason="Control",
+            created_by=self.receptionist,
+        )
         self.client.force_login(self.receptionist)
         response = self.client.get(reverse("whatsapp_dashboard"))
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Configuración pendiente")
-        self.assertContains(response, "plantilla aprobada")
+        self.assertContains(response, "El mensaje no se envía automáticamente")
+        self.assertContains(response, "Revisar y enviar mensaje")
 
-    def test_whatsapp_api_rejects_missing_credentials(self):
-        with override_settings(
-            WHATSAPP_API_VERSION="",
-            WHATSAPP_PHONE_NUMBER_ID="",
-            WHATSAPP_ACCESS_TOKEN="",
-            WHATSAPP_APP_SECRET="",
-            WHATSAPP_WEBHOOK_VERIFY_TOKEN="",
-            WHATSAPP_APPOINTMENT_TEMPLATE="",
-        ):
-            with self.assertRaises(WhatsAppAPIError):
-                send_template_message("+59168000000", "template", "es", ["Ana"])
-
-    @override_settings(
-        WHATSAPP_API_VERSION="v25.0",
-        WHATSAPP_PHONE_NUMBER_ID="test-number-id",
-        WHATSAPP_ACCESS_TOKEN="test-access-token",
-        WHATSAPP_APPOINTMENT_TEMPLATE="appointment_reminder",
-        WHATSAPP_APP_SECRET="",
-        WHATSAPP_WEBHOOK_VERIFY_TOKEN="",
-    )
-    def test_whatsapp_sending_readiness_is_separate_from_webhook_setup(self):
-        config = WhatsAppConfiguration.from_settings()
-        self.assertTrue(config.api_ready)
-        self.assertFalse(config.webhook_ready)
-
-    def test_appointment_reminder_requires_consent_and_records_meta_id(self):
+    def test_manual_reminder_opens_whatsapp_with_consent_and_prefilled_text(self):
         self.patient.phone = "68000000"
         self.patient.save(update_fields=("phone",))
         appointment = Appointment.objects.create(
@@ -549,54 +535,60 @@ class ClinicalWorkflowTests(TransactionTestCase):
             reason="Control",
             created_by=self.receptionist,
         )
-        request = type("Request", (), {"user": self.receptionist})()
-        with self.assertRaises(WhatsAppAPIError) as error:
-            send_appointment_reminder(request, appointment)
-        self.assertEqual(error.exception.code, "no_consent")
+        url, reason = prepare_manual_reminder(appointment)
+        self.assertIsNone(url)
+        self.assertIn("autorización", reason)
         WhatsAppConsent.objects.create(
             patient=self.patient,
             consented=True,
             recorded_by=self.receptionist,
         )
-        with patch("whatsapp.services.send_template_message", return_value="wamid.test-123"):
-            message = send_appointment_reminder(request, appointment)
-        self.assertEqual(message.status, WhatsAppMessage.Status.SENT)
-        self.assertEqual(message.external_id, "wamid.test-123")
-        self.assertEqual(message.phone_number, "+59168000000")
+        url, reason = prepare_manual_reminder(appointment)
+        self.assertTrue(url.startswith("https://wa.me/59168000000?text="))
+        self.assertEqual(reason, "")
+        self.assertIn("recordamos tu", unquote_plus(url))
 
-    @override_settings(
-        WHATSAPP_APP_SECRET="test-app-secret",
-        WHATSAPP_WEBHOOK_VERIFY_TOKEN="test-verify-token",
-    )
-    def test_whatsapp_webhook_verification_and_signature(self):
-        verified = self.client.get(
-            reverse("whatsapp_webhook"),
-            {
-                "hub.mode": "subscribe",
-                "hub.verify_token": "test-verify-token",
-                "hub.challenge": "abc123",
-            },
+    def test_dashboard_shows_upcoming_appointment_reminder_action(self):
+        self.patient.phone = "68000000"
+        self.patient.save(update_fields=("phone",))
+        WhatsAppConsent.objects.create(
+            patient=self.patient,
+            consented=True,
+            recorded_by=self.receptionist,
         )
-        self.assertEqual(verified.status_code, 200)
-        self.assertEqual(verified.content, b"abc123")
-        body = json.dumps({"entry": []}).encode()
-        signature = "sha256=" + hmac.new(
-            b"test-app-secret", body, hashlib.sha256
-        ).hexdigest()
-        accepted = self.client.post(
-            reverse("whatsapp_webhook"),
-            data=body,
-            content_type="application/json",
-            HTTP_X_HUB_SIGNATURE_256=signature,
+        Appointment.objects.create(
+            patient=self.patient,
+            dentist=self.dentist,
+            scheduled_at=timezone.now() + timedelta(days=1),
+            reason="Control",
+            created_by=self.receptionist,
         )
-        rejected = self.client.post(
-            reverse("whatsapp_webhook"),
-            data=body,
-            content_type="application/json",
-            HTTP_X_HUB_SIGNATURE_256="sha256=invalid",
+        self.client.force_login(self.receptionist)
+        response = self.client.get(reverse("dashboard"))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Próximas citas")
+        self.assertContains(response, "Revisar y enviar mensaje")
+        self.assertContains(response, "https://wa.me/59168000000")
+
+    def test_manual_reminder_blocks_demo_patients_even_with_consent(self):
+        self.patient.document_number = "SADIR-DEMO-01"
+        self.patient.phone = "68000000"
+        self.patient.save(update_fields=("document_number", "phone"))
+        WhatsAppConsent.objects.create(
+            patient=self.patient,
+            consented=True,
+            recorded_by=self.receptionist,
         )
-        self.assertEqual(accepted.status_code, 200)
-        self.assertEqual(rejected.status_code, 403)
+        appointment = Appointment.objects.create(
+            patient=self.patient,
+            dentist=self.dentist,
+            scheduled_at=timezone.now() + timedelta(days=2),
+            reason="Control",
+            created_by=self.receptionist,
+        )
+        url, reason = prepare_manual_reminder(appointment)
+        self.assertIsNone(url)
+        self.assertIn("demostración", reason)
 
     @staticmethod
     def png_upload(name="radiograph.png"):
@@ -1353,11 +1345,7 @@ class ClinicalWorkflowTests(TransactionTestCase):
                 )
                 self.assertEqual(export_response.status_code, 403)
 
-    @override_settings(
-        WHATSAPP_APP_SECRET="test-app-secret",
-        WHATSAPP_WEBHOOK_VERIFY_TOKEN="test-verify-token",
-    )
-    def test_whatsapp_opt_out_revokes_patient_consent(self):
+    def test_manual_reminder_stops_after_consent_is_revoked(self):
         self.patient.phone = "68000000"
         self.patient.save(update_fields=("phone",))
         WhatsAppConsent.objects.create(
@@ -1365,40 +1353,21 @@ class ClinicalWorkflowTests(TransactionTestCase):
             consented=True,
             recorded_by=self.receptionist,
         )
-        payload = {
-            "entry": [
-                {
-                    "changes": [
-                        {
-                            "value": {
-                                "messages": [
-                                    {
-                                        "id": "wamid.opt-out",
-                                        "from": "59168000000",
-                                        "type": "text",
-                                        "text": {"body": "BAJA"},
-                                    }
-                                ]
-                            }
-                        }
-                    ]
-                }
-            ]
-        }
-        body = json.dumps(payload).encode()
-        signature = "sha256=" + hmac.new(
-            b"test-app-secret", body, hashlib.sha256
-        ).hexdigest()
-        response = self.client.post(
-            reverse("whatsapp_webhook"),
-            data=body,
-            content_type="application/json",
-            HTTP_X_HUB_SIGNATURE_256=signature,
+        WhatsAppConsent.objects.create(
+            patient=self.patient,
+            consented=False,
+            recorded_by=self.receptionist,
         )
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(
-            self.patient.whatsapp_consents.order_by("-recorded_at", "-pk").first().consented
+        appointment = Appointment.objects.create(
+            patient=self.patient,
+            dentist=self.dentist,
+            scheduled_at=timezone.now() + timedelta(days=2),
+            reason="Control",
+            created_by=self.receptionist,
         )
+        url, reason = prepare_manual_reminder(appointment)
+        self.assertIsNone(url)
+        self.assertIn("autorización", reason)
 
     @override_settings(FHIR_API_BEARER_TOKEN="test-fhir-secret", FHIR_API_USER_ID="")
     def test_fhir_api_requires_configured_account_and_token(self):

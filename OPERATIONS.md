@@ -1,20 +1,10 @@
-# Operación programada de SADiR
+# Operación de SADiR
 
 Los procesos recurrentes se ejecutan como comandos de Django. Deben programarse en el mismo entorno virtual (o contenedor) de SADiR.
 
-## Recordatorios de citas
+## Recordatorios manuales de citas
 
-Configura primero WhatsApp Business con credenciales y una plantilla aprobada. Registra el consentimiento vigente del paciente. El comando envía recordatorios para citas dentro de las siguientes 24 horas, omite pacientes sin consentimiento y evita reenviar si ya existe un mensaje activo para esa cita.
-
-```powershell
-.\.venv\Scripts\python.exe manage.py send_appointment_reminders
-```
-
-En Windows, crea una tarea del Programador de tareas que ejecute este comando cada hora. En Linux, una entrada cron equivalente es:
-
-```cron
-0 * * * * /ruta/al/proyecto/.venv/bin/python /ruta/al/proyecto/manage.py send_appointment_reminders
-```
+El panel muestra las citas de los próximos siete días. Para preparar un aviso, registra primero la autorización del paciente en su ficha y verifica su celular. El botón abre WhatsApp con el número y un texto listo para revisar; el personal debe pulsar **Enviar**. SADiR no envía mensajes automáticamente ni requiere una cuenta de Meta. Los pacientes de demostración quedan excluidos.
 
 ## Copias de seguridad
 

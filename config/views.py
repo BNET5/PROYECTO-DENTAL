@@ -10,6 +10,7 @@ from audit.services import record_event
 from appointments.models import Appointment
 from medical_records.models import MedicalRecord
 from patients.permissions import visible_patients
+from whatsapp.services import prepare_manual_reminder, upcoming_appointments_for
 
 
 class SecureLoginView(LoginView):
@@ -55,6 +56,14 @@ def dashboard(request):
     ).exclude(status=Appointment.Status.CANCELLED).select_related(
         "patient", "dentist"
     ).order_by("scheduled_at")[:6]
+    upcoming_appointments = upcoming_appointments_for(request.user, days=7)
+    for appointment in upcoming_appointments:
+        appointment.manual_whatsapp_url, appointment.reminder_block_reason = (
+            prepare_manual_reminder(appointment)
+        )
+        appointment.reminder_needs_consent = (
+            appointment.reminder_block_reason == "Falta autorización del paciente."
+        )
     context = {
         "patient_count": visible_patients(request.user).count(),
         "record_count": MedicalRecord.objects.filter(patient__in=visible_patients(request.user)).count()
@@ -65,6 +74,8 @@ def dashboard(request):
             scheduled_at__date=timezone.localdate()
         ).exclude(status=Appointment.Status.CANCELLED).count(),
         "today": timezone.localdate(),
+        "upcoming_appointments": upcoming_appointments,
+        "upcoming_appointment_count": len(upcoming_appointments),
     }
     return render(request, "dashboard.html", context)
 

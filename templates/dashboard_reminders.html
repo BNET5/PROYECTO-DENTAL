@@ -1,0 +1,22 @@
+<section class="panel-card reminders-panel" aria-labelledby="reminders-title">
+  <div class="panel-heading">
+    <div><span class="eyebrow">AVISOS DE AGENDA</span><h2 id="reminders-title">Próximas citas · 7 días</h2></div>
+    <span class="reminders-count">{{ upcoming_appointment_count }}</span>
+  </div>
+  {% for appointment in upcoming_appointments %}
+  <article class="reminder-row">
+    <div class="reminder-date"><strong>{{ appointment.scheduled_at|date:"d/m" }}</strong><span>{{ appointment.scheduled_at|date:"H:i" }}</span></div>
+    <div class="reminder-patient"><strong>{{ appointment.patient.first_name }} {{ appointment.patient.last_name }}</strong><span>{{ appointment.get_status_display }}</span></div>
+    {% if appointment.manual_whatsapp_url %}
+      <a class="button primary reminder-action" href="{{ appointment.manual_whatsapp_url }}" target="_blank" rel="noopener noreferrer">Revisar y enviar mensaje</a>
+    {% else %}
+      <div class="reminder-unavailable">
+        <span>{{ appointment.reminder_block_reason }}</span>
+        {% if appointment.reminder_needs_consent %}<a href="{% url 'patient_detail' appointment.patient.pk %}">Registrar autorización</a>{% endif %}
+      </div>
+    {% endif %}
+  </article>
+  {% empty %}
+    <div class="empty-state"><strong>No hay citas próximas</strong><p>Las citas de los próximos siete días aparecerán aquí.</p><a class="button secondary-button" href="{% url 'appointment_create' %}">Agendar cita</a></div>
+  {% endfor %}
+</section>

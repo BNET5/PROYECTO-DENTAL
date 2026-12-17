@@ -27,7 +27,7 @@
       </nav>
       <div class="sidebar-label secondary-label">SISTEMA</div>
       <nav class="side-nav" aria-label="Herramientas del sistema">
-        <a class="nav-link {% if request.resolver_match.url_name == 'whatsapp_dashboard' %}active{% endif %}" href="{% url 'whatsapp_dashboard' %}" aria-label="WhatsApp"><span class="nav-icon">◌</span>WhatsApp</a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'whatsapp_dashboard' %}active{% endif %}" href="{% url 'whatsapp_dashboard' %}" aria-label="Recordatorios"><span class="nav-icon">◌</span>Recordatorios</a>
         <a class="nav-link {% if request.resolver_match.url_name == 'clinic_location' %}active{% endif %}" href="{% url 'clinic_location' %}" aria-label="Ubicación"><span class="nav-icon">⌖</span>Ubicación</a>
         {% if user.is_superuser or user.role == "administrator" %}
         <a class="nav-link" href="{% url 'admin:index' %}"><span class="nav-icon">⚙</span>Administración</a>

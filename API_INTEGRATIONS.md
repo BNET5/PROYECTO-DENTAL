@@ -8,7 +8,7 @@ Los adaptadores `MedecroProvider`, `PearlProvider` y `VideaProvider` cumplen una
 
 ## WhatsApp
 
-SADiR tiene una integración preparada para WhatsApp Business Platform Cloud API: envío de plantillas de recordatorio, registro de consentimiento, webhook con verificación HMAC y actualización de estados. El envío/recepción real depende de credenciales, un número, plantilla aprobada y una URL HTTPS configurados por la clínica. Sin esos datos, el sistema informa que está pendiente y no simula actividad. Consulta [WHATSAPP_SETUP.md](./WHATSAPP_SETUP.md) para activación.
+Los recordatorios de cita se preparan dentro de SADiR y se envían manualmente desde WhatsApp: el sistema abre una conversación con el celular del paciente y un texto predeterminado que el personal revisa y envía. Se requiere autorización registrada del paciente. SADiR no usa WhatsApp Business Cloud API, webhooks ni credenciales de Meta.
 
 ## Radiografías
 

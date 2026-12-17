@@ -55,16 +55,9 @@ docker compose --env-file deploy/.env.production -f deploy/compose.yaml run --rm
 
 Abre `https://<DOMAIN>/accounts/login/` y verifica con datos de demostración que las pantallas carguen, que el visor privado funcione y que el trabajador Celery procese una imagen sintética.
 
-## 4. Conectar WhatsApp Cloud API
+## 4. Recordatorios de citas por WhatsApp
 
-La aplicación ya contiene el endpoint `https://<DOMAIN>/whatsapp/webhook/` y valida el token de verificación y la firma HMAC de los eventos. La configuración local no tiene credenciales de Meta; por ello, la conexión no puede completarse hasta crear el acceso de desarrollador y conseguir los datos de WhatsApp Cloud API.
-
-1. El responsable crea o usa una cuenta en [Meta for Developers](https://developers.facebook.com/) y crea una aplicación con el caso de uso WhatsApp.
-2. Para la demostración, usa el número de prueba de Meta y agrega como destinatario de prueba un número que controle el responsable. Para uso real, Meta requiere configurar el activo de WhatsApp Business y el número según su proceso de alta.
-3. Copia localmente los valores que presenta Meta: versión vigente de Graph API, Phone Number ID y Access Token. Obtén también el App Secret. Genera un `WHATSAPP_WEBHOOK_VERIFY_TOKEN` propio y conserva el nombre exacto de una plantilla aprobada para recordatorios. Nunca pegues estos tokens en el chat.
-4. Completa las variables `WHATSAPP_*` en `deploy/.env.production`. El personal debe registrar el consentimiento de WhatsApp antes de enviar recordatorios.
-5. En la configuración de webhooks de Meta introduce `https://<DOMAIN>/whatsapp/webhook/`, el mismo Verify Token y suscribe el campo `messages`. Meta exige un endpoint HTTPS con certificado válido; no acepta certificados autofirmados. Revisa la [guía oficial de webhooks de Meta](https://developers.facebook.com/docs/graph-api/webhooks/getting-started/).
-6. Reconstruye los servicios para cargar los secretos y envía una sola prueba al destinatario que autorizó el responsable. Comprueba el evento entrante y el estado de entrega. No pruebes con pacientes reales sin su consentimiento y sin aprobación de la clínica.
+SADiR presenta las próximas citas en el panel. El personal registra la autorización del paciente en su ficha y verifica su número celular. El botón **Revisar y enviar mensaje** abre WhatsApp con el destinatario y un texto predeterminado; el personal revisa y envía el mensaje manualmente. No se configura una aplicación de Meta, webhook, token ni número de WhatsApp Business. El mensaje no incluye diagnóstico ni tratamiento y los pacientes de demostración no se pueden contactar.
 
 ## 5. Respaldos y operación
 

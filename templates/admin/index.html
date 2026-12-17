@@ -42,7 +42,7 @@
             {% elif app.app_label == "odontograms" %}Consulta los hallazgos del odontograma.
             {% elif app.app_label == "treatments" %}Consulta los tratamientos registrados.
             {% elif app.app_label == "radiographs" %}Consulta radiografías y revisiones profesionales.
-            {% elif app.app_label == "whatsapp" %}Revisa consentimientos y mensajes registrados.
+            {% elif app.app_label == "whatsapp" %}Revisa las autorizaciones para recordatorios manuales.
             {% elif app.app_label == "audit" %}Consulta el historial de acciones del sistema.
             {% elif app.app_label == "auth" %}Administra grupos y permisos de acceso.
             {% else %}Administra los registros de esta sección.{% endif %}
@@ -65,7 +65,6 @@
               {% elif model.object_name == "Radiograph" %}Radiografías
               {% elif model.object_name == "RadiographReview" %}Revisiones profesionales
               {% elif model.object_name == "WhatsAppConsent" %}Consentimientos de WhatsApp
-              {% elif model.object_name == "WhatsAppMessage" %}Mensajes de WhatsApp
               {% elif model.object_name == "AuditEvent" %}Registro de actividad
               {% elif model.object_name == "Group" %}Grupos y permisos
               {% else %}{{ model.name }}{% endif %}
