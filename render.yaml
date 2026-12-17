@@ -15,11 +15,7 @@ services:
     plan: free
     region: oregon
     healthCheckPath: /accounts/login/
-    dockerCommand: >-
-      /bin/sh -c 'mkdir -p /tmp/sadir-private-media &&
-      python manage.py migrate --noinput &&
-      python manage.py collectstatic --noinput &&
-      exec gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --timeout 120'
+    dockerCommand: sh /app/deploy/render-start.sh
     envVars:
       - key: DEBUG
         value: "false"
