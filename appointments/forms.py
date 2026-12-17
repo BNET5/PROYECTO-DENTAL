@@ -9,6 +9,7 @@ from patients.permissions import visible_patients
 class AppointmentForm(forms.ModelForm):
     class Meta:
         model = Appointment
+        labels = {"dentist": "Odontólogo"}
         fields = (
             "patient",
             "dentist",
