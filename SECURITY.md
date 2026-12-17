@@ -12,7 +12,7 @@
 
 ## Limitaciones importantes
 
-Los controles anteriores no equivalen a certificación ni a una evaluación de seguridad. No usar con información real ni exponer a redes públicas antes de implementar y verificar: MFA, limitación de intentos, política de sesiones, recuperación segura de contraseña, permisos por objeto/paciente, cifrado de archivos y respaldos, gestión de secretos, registro resistente a manipulación, TLS/proxy y monitoreo.
+Los controles anteriores no equivalen a certificación ni a una evaluación de seguridad. La autorización clínica por paciente se aplica en las vistas y descargas; las asignaciones se gestionan desde administración y quedan registradas en auditoría. Aún se deben evaluar MFA, cifrado de archivos y respaldos, resistencia a manipulación de la auditoría, TLS/proxy y monitoreo antes del uso clínico o exposición pública.
 
 La auditoría inicial fue limitada porque el directorio de proyecto estaba vacío antes del scaffold.
 

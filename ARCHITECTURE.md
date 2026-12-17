@@ -12,4 +12,4 @@ SQLite (local) / PostgreSQL (Compose)
 
 La historia clínica se vincula uno a uno con el paciente. Antes de actualizarla, se conserva un snapshot JSON de los campos clínicos previos. Los eventos de auditoría guardan actor, acción, tipo/ID de recurso y fecha, sin copiar contenido clínico.
 
-Esta versión no implementa permisos granulares por odontólogo/paciente. Los roles de odontólogo y administrador pueden acceder a todas las historias existentes; esta restricción debe resolverse antes de uso clínico real.
+Los permisos de odontología se aplican también al objeto paciente: cada odontólogo consulta únicamente los expedientes que tiene asignados. El administrador administra asignaciones desde el panel de Django; al registrar una cita, el profesional seleccionado se asigna al paciente. La migración de asignaciones conserva las relaciones deducibles de pacientes creados por odontólogos y citas existentes. La recepcionista puede consultar la información administrativa permitida, pero no las historias clínicas.

@@ -5,8 +5,8 @@ from radiographs.models import Radiograph, RadiographAnalysisAudit
 
 @admin.register(Radiograph)
 class RadiographAdmin(admin.ModelAdmin):
-    list_display = ("patient", "radiograph_type", "file_format", "is_synthetic", "uploaded_by", "uploaded_at")
-    list_filter = ("radiograph_type", "file_format", "is_synthetic", "uploaded_at")
+    list_display = ("patient", "radiograph_type", "file_format", "is_synthetic", "is_archived", "uploaded_by", "uploaded_at")
+    list_filter = ("radiograph_type", "file_format", "is_synthetic", "is_archived", "uploaded_at")
     search_fields = ("patient__first_name", "patient__last_name", "patient__document_number")
     readonly_fields = ("patient", "image", "radiograph_type", "notes", "is_synthetic", "uploaded_by", "uploaded_at")
 

@@ -30,6 +30,11 @@ def appointment_template_parameters(appointment):
 
 
 def send_appointment_reminder(request, appointment):
+    if appointment.patient.document_number.startswith("PAC-"):
+        raise WhatsAppAPIError(
+            "No se envió el mensaje: este registro es sintético y no se puede contactar.",
+            code="synthetic_patient",
+        )
     if not has_current_consent(appointment.patient):
         raise WhatsAppAPIError(
             "No se envió el mensaje: el paciente no tiene consentimiento vigente.",
@@ -144,7 +149,7 @@ def _patient_for_phone(phone_number):
     from patients.models import Patient
 
     digits = re.sub(r"\D", "", phone_number)
-    candidates = Patient.objects.exclude(phone="").only("id", "phone")
+    candidates = Patient.objects.exclude(phone="").exclude(document_number__startswith="PAC-").only("id", "phone", "document_number")
     for patient in candidates:
         try:
             candidate_digits = re.sub(r"\D", "", normalize_phone_number(patient.phone))

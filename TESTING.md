@@ -8,7 +8,7 @@ El proyecto utiliza el runner de pruebas integrado de Django. Los datos de prueb
 .\.venv\Scripts\python.exe manage.py makemigrations --check --dry-run
 ```
 
-La suite actual comprueba creación de paciente, bloqueo de acceso de recepción a historia clínica, snapshots de versiones, validación de cruces de citas, hallazgos FDI y registro de tratamientos. No es una prueba integral ni una evaluación de penetración.
+La suite actual comprueba creación de paciente, bloqueo por rol y por asignación de paciente, snapshots de versiones, validación de cruces de citas, hallazgos FDI, registro de tratamientos, almacenamiento privado y archivo no destructivo de radiografías. No es una prueba integral ni una evaluación de penetración.
 
 ## Ejecutar las pruebas con Docker y PostgreSQL
 

@@ -9,8 +9,7 @@ from django.shortcuts import render
 from django.utils import timezone
 
 from appointments.models import Appointment
-from patients.permissions import roles_required
-from patients.models import Patient
+from patients.permissions import roles_required, visible_patients
 from radiographs.models import Radiograph
 from treatments.models import Treatment
 
@@ -30,10 +29,15 @@ def _period(request):
     return start, end
 
 
-def _metrics(start, end):
+def _metrics(start, end, user):
+    patients = visible_patients(user)
+    appointments = Appointment.objects.filter(
+        patient__in=patients, scheduled_at__date__range=(start, end)
+    )
+    if user.role == "dentist":
+        appointments = appointments.filter(dentist=user)
     appointment_rows = list(
-        Appointment.objects.filter(scheduled_at__date__range=(start, end))
-        .values("status")
+        appointments.values("status")
         .annotate(total=Count("id"))
         .order_by("status")
     )
@@ -44,7 +48,7 @@ def _metrics(start, end):
     attendance_rate = round(completed * 100 / eligible, 1) if eligible else 0
 
     treatment_rows = list(
-        Treatment.objects.filter(treatment_date__range=(start, end))
+        Treatment.objects.filter(patient__in=patients, treatment_date__range=(start, end))
         .values("status")
         .annotate(total=Count("id"))
         .order_by("status")
@@ -52,6 +56,7 @@ def _metrics(start, end):
     treatment_counts = {row["status"]: row["total"] for row in treatment_rows}
     completed_cost = (
         Treatment.objects.filter(
+            patient__in=patients,
             treatment_date__range=(start, end),
             status=Treatment.Status.COMPLETED,
         ).aggregate(total=Sum("cost"))["total"]
@@ -59,15 +64,17 @@ def _metrics(start, end):
     )
 
     radiograph_rows = list(
-        Radiograph.objects.filter(uploaded_at__date__range=(start, end))
+        Radiograph.objects.filter(
+            patient__in=patients, is_archived=False, uploaded_at__date__range=(start, end)
+        )
         .values("analysis_status")
         .annotate(total=Count("id"))
         .order_by("analysis_status")
     )
     radiograph_counts = {row["analysis_status"]: row["total"] for row in radiograph_rows}
     return {
-        "active_patients": Patient.objects.filter(is_active=True).count(),
-        "new_patients": Patient.objects.filter(created_at__date__range=(start, end)).count(),
+        "active_patients": patients.count(),
+        "new_patients": patients.filter(created_at__date__range=(start, end)).count(),
         "appointments": appointment_counts,
         "appointment_total": sum(appointment_counts.values()),
         "attendance_rate": attendance_rate,
@@ -83,7 +90,7 @@ def _metrics(start, end):
 @roles_required(*REPORT_ROLES)
 def report_dashboard(request):
     start, end = _period(request)
-    metrics = _metrics(start, end)
+    metrics = _metrics(start, end, request.user)
     metrics["appointment_rows"] = [
         (label, metrics["appointments"].get(code, 0))
         for code, label in Appointment.Status.choices
@@ -107,7 +114,7 @@ def report_dashboard(request):
 @roles_required(*REPORT_ROLES)
 def report_csv(request):
     start, end = _period(request)
-    metrics = _metrics(start, end)
+    metrics = _metrics(start, end, request.user)
     response = HttpResponse(content_type="text/csv; charset=utf-8")
     response.write("\ufeff")
     response["Content-Disposition"] = (

@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from audit.services import record_event
 from patients.models import Patient
-from patients.permissions import roles_required
+from patients.permissions import roles_required, visible_patients
 from treatments.forms import TreatmentForm
 from treatments.models import Treatment
 
@@ -15,7 +15,7 @@ CLINICAL_ROLES = ("administrator", "dentist")
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def treatment_list(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     treatments = Treatment.objects.filter(patient=patient).select_related("professional")
     record_event(request, "treatment.list_viewed", "patient", patient.pk)
     return render(
@@ -28,7 +28,7 @@ def treatment_list(request, patient_pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def treatment_create(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     if request.method == "POST":
         form = TreatmentForm(request.POST, patient=patient)
         if form.is_valid():

@@ -5,6 +5,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!deploy/.env.production.example
 staticfiles/
 media/
 private_media/
@@ -16,3 +17,5 @@ htmlcov/
 .idea/
 .vscode/
 Revision_preliminar_proyecto_SADiR.docx
+datasets/dental-findings-zenodo/
+models/yolo_runs/sadir_panorama_findings_yolov8n_416/

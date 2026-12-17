@@ -10,7 +10,7 @@ Abre Docker Desktop y espera hasta que indique que el motor está iniciado. Desd
 docker compose config --quiet
 ```
 
-La carpeta ya tiene un `.env` local. No lo reemplaces copiando encima `.env.example`: ese archivo de ejemplo no contiene tus credenciales. Las variables de PostgreSQL, pgAdmin, Anthropic y los respaldos deben estar definidas en `.env`.
+La carpeta ya tiene un `.env` local. No lo reemplaces copiando encima `.env.example`: ese archivo de ejemplo no contiene tus credenciales. Define `DB_BOOTSTRAP_PASSWORD`, `DB_MIGRATOR_PASSWORD`, `DB_APP_PASSWORD` y `DB_READONLY_PASSWORD` con secretos distintos, además de las variables de pgAdmin, Anthropic y respaldos.
 
 ## 2. Iniciar SADiR
 
@@ -18,6 +18,10 @@ La carpeta ya tiene un `.env` local. No lo reemplaces copiando encima `.env.exam
 docker compose up --build -d
 docker compose ps
 ```
+
+Compose crea una sola base (`POSTGRES_DB`, por defecto `sadir`) y cuatro roles: `DB_BOOTSTRAP_USER` inicializa PostgreSQL; `DB_MIGRATOR_USER` aplica migraciones en un servicio de una sola ejecución; `DB_APP_USER` es usado por Django y Celery con permisos de lectura/escritura de datos; `DB_READONLY_USER` permite consultas. La cuenta de arranque tiene privilegios administrativos y sus credenciales solo se entregan al contenedor PostgreSQL. Las migraciones se ejecutan antes de iniciar el servidor web.
+
+La inicialización de roles se ejecuta automáticamente solo cuando PostgreSQL crea un volumen vacío. Si ya existe `postgres_data`, no lo borres ni recrees para aplicar estos cambios: respalda primero y provisiona los roles/permisos en ese servidor con un procedimiento revisado por el responsable de la base. Las tablas de SQLite local no se copian ni migran a PostgreSQL.
 
 Abre SADiR en <http://127.0.0.1:8000>. Para ver errores de Django o del trabajador:
 
@@ -55,9 +59,9 @@ Abre <http://127.0.0.1:5050> e inicia sesión con `PGADMIN_EMAIL` y `PGADMIN_PAS
 
 - **Host:** `db`
 - **Puerto:** `5432`
-- **Mantenimiento:** el valor de `DB_NAME` (por defecto `sadir`)
-- **Usuario:** el valor de `DB_USER` (por defecto `sadir`)
-- **Contraseña:** el valor de `DB_PASSWORD`
+- **Mantenimiento:** el valor de `POSTGRES_DB` (por defecto `sadir`)
+- **Usuario:** el valor de `DB_READONLY_USER` (por defecto `sadir_readonly`)
+- **Contraseña:** el valor de `DB_READONLY_PASSWORD`
 
 Si usas DBeaver u otro cliente instalado en Windows, la conexión es `127.0.0.1:5433`; usa la misma base, usuario y contraseña. PostgreSQL escucha en 5432 dentro de Docker y se publica como 5433 en Windows porque el 5432 local ya estÃ¡ ocupado. El puerto se publica solo en la interfaz local.
 
@@ -91,7 +95,7 @@ La aplicación SADiR y el administrador Django usan español (`LANGUAGE_CODE=es`
 ```powershell
 docker compose ps
 docker compose logs -f db
-docker compose exec web python manage.py migrate
+docker compose run --rm migrate
 docker compose exec web python manage.py createsuperuser
 docker compose exec web python manage.py changepassword USUARIO
 docker compose --profile tools stop pgadmin

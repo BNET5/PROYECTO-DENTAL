@@ -3,15 +3,19 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path, reverse_lazy
 
 from config.reports import report_csv, report_dashboard
-from config.views import clinic_location, dashboard
+from config.views import SecureLoginView, clinic_location, dashboard
+from config.fhir_api import fhir_api
 
 admin.site.site_header = "Clínica Odontológica Niño Jesús"
 admin.site.site_title = "Administración SADiR"
 admin.site.index_title = "Panel de administración"
 
 urlpatterns = [
+    path("fhir/", fhir_api, {"resource_type": "metadata"}, name="fhir-metadata"),
+    path("fhir/<str:resource_type>/", fhir_api, name="fhir-search"),
+    path("fhir/<str:resource_type>/<str:resource_id>/", fhir_api, name="fhir-read"),
     path("admin/", admin.site.urls),
-    path("accounts/login/", auth_views.LoginView.as_view(template_name="registration/login.html"), name="login"),
+    path("accounts/login/", SecureLoginView.as_view(), name="login"),
     path("accounts/logout/", auth_views.LogoutView.as_view(), name="logout"),
     path(
         "accounts/password_reset/",

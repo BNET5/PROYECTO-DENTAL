@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let rotation = 0;
   let flipped = false;
   let contrast = false;
+  let inverted = false;
   let panX = 0;
   let panY = 0;
   let dragging = false;
@@ -21,6 +22,11 @@ document.addEventListener("DOMContentLoaded", () => {
     wrap.style.transform = `translate(${panX}px, ${panY}px) scale(${zoom * flip}) rotate(${rotation}deg)`;
     zoomLabel.textContent = `${Math.round(zoom * 100)} %`;
     image.classList.toggle("high-contrast", contrast);
+    image.classList.toggle("inverted", inverted);
+    viewer.querySelectorAll(`[data-viewer-action="contrast"], [data-viewer-action="invert"]`).forEach((button) => {
+      const active = button.dataset.viewerAction === "contrast" ? contrast : inverted;
+      button.setAttribute("aria-pressed", String(active));
+    });
   };
 
   const fit = () => {
@@ -28,6 +34,7 @@ document.addEventListener("DOMContentLoaded", () => {
     rotation = 0;
     flipped = false;
     contrast = false;
+    inverted = false;
     panX = 0;
     panY = 0;
     update();
@@ -39,6 +46,15 @@ document.addEventListener("DOMContentLoaded", () => {
     const overlay = viewer.querySelector("[data-prediction-overlay]");
     overlay.setAttribute("viewBox", `0 0 ${image.naturalWidth} ${image.naturalHeight}`);
     overlay.querySelectorAll("[data-prediction-index]").forEach((shape) => {
+      if (shape.hasAttribute("data-prediction-label")) {
+        const x = Number(shape.dataset.x), y = Number(shape.dataset.y);
+        const width = Number(shape.dataset.width), height = Number(shape.dataset.height);
+        const normalized = Math.max(Math.abs(x), Math.abs(y), Math.abs(width), Math.abs(height)) <= 1;
+        const scaleX = normalized ? image.naturalWidth : 1, scaleY = normalized ? image.naturalHeight : 1;
+        shape.setAttribute("x", (x - width / 2) * scaleX);
+        shape.setAttribute("y", Math.max(18, (y - height / 2) * scaleY - 7));
+        return;
+      }
       if (shape.tagName.toLowerCase() === "polygon") {
         const pairs = shape.dataset.points.split(";").map((pair) => pair.split(",").map(Number));
         const normalized = pairs.flat().every((coordinate) => Math.abs(coordinate) <= 1);
@@ -69,6 +85,7 @@ document.addEventListener("DOMContentLoaded", () => {
         case "rotate-right": rotation += 90; break;
         case "flip": flipped = !flipped; break;
         case "contrast": contrast = !contrast; break;
+        case "invert": inverted = !inverted; break;
         case "fit": fit(); return;
       }
       update();
@@ -101,7 +118,7 @@ document.addEventListener("DOMContentLoaded", () => {
     item.addEventListener("click", () => {
       const index = item.dataset.selectPrediction;
       viewer.querySelectorAll(".detection-item").forEach((row) => row.classList.toggle("selected", row === item));
-      viewer.querySelectorAll(".prediction-box").forEach((box) => box.classList.toggle("selected", box.dataset.predictionIndex === index));
+      viewer.querySelectorAll(".prediction-box, .prediction-marker").forEach((shape) => shape.classList.toggle("selected", shape.dataset.predictionIndex === index));
     });
   });
 

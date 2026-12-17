@@ -1,6 +1,7 @@
 import base64
 import os
 import secrets
+import sqlite3
 import tempfile
 import zipfile
 from pathlib import Path
@@ -9,6 +10,7 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from django.conf import settings
 from django.core.management import BaseCommand, call_command
 from django.core.management.base import CommandError
+from django.db import connection
 from django.utils import timezone
 
 MAGIC = b"SADIRBK1"
@@ -39,21 +41,31 @@ class Command(BaseCommand):
 
         with tempfile.TemporaryDirectory(prefix="sadir-backup-") as temporary_dir:
             temporary_path = Path(temporary_dir)
-            fixture_path = temporary_path / "database.json"
             archive_path = temporary_path / "backup.zip"
             try:
-                call_command(
-                    "dumpdata",
-                    "--natural-foreign",
-                    "--natural-primary",
-                    "--exclude=contenttypes",
-                    "--exclude=auth.permission",
-                    "--exclude=sessions",
-                    output=str(fixture_path),
-                    verbosity=0,
-                )
                 with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
-                    archive.write(fixture_path, "database.json")
+                    if connection.vendor == "sqlite":
+                        snapshot_path = temporary_path / "database.sqlite3"
+                        connection.ensure_connection()
+                        snapshot = sqlite3.connect(snapshot_path)
+                        try:
+                            connection.connection.backup(snapshot)
+                        finally:
+                            snapshot.close()
+                        archive.write(snapshot_path, "database.sqlite3")
+                    else:
+                        fixture_path = temporary_path / "database.json"
+                        call_command(
+                            "dumpdata",
+                            "--natural-foreign",
+                            "--natural-primary",
+                            "--exclude=contenttypes",
+                            "--exclude=auth.permission",
+                            "--exclude=sessions",
+                            output=str(fixture_path),
+                            verbosity=0,
+                        )
+                        archive.write(fixture_path, "database.json")
                     media_root = Path(settings.PRIVATE_MEDIA_ROOT)
                     if media_root.exists():
                         for file_path in media_root.rglob("*"):

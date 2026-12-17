@@ -12,32 +12,98 @@ from django.utils.text import slugify
 
 from audit.services import record_event
 from ai_integration.anthropic import AnthropicReportError, AnthropicReportProvider
+from ai_integration.local_yolo import LocalYOLOError
+from ai_integration.radiograph_ensemble import RadiographEnsembleError
+from ai_integration.radiograph_provider import get_radiograph_provider
 from ai_integration.roboflow import RoboflowInferenceError, RoboflowProvider
 from patients.models import Patient
-from patients.permissions import roles_required
+from patients.permissions import roles_required, visible_patients
 from odontograms.constants import FDI_TEETH
 from radiographs.dicom import render_dicom_preview
 from radiographs.forms import RadiographReviewForm, RadiographUploadForm
 from radiographs.integrity import latest_record_for, record_analysis, verify_chain
-from radiographs.models import Radiograph, RadiographReview
+from radiographs.models import AITransferConsent, Radiograph, RadiographReview
 from radiographs.training import build_caries_training_archive
 from radiographs.reports import build_radiograph_report
 
 CLINICAL_ROLES = ("administrator", "dentist")
 
+PREDICTION_LABELS = {
+    "implant": "Implante dental",
+    "prosthetic_restoration": "Restauraci" + chr(243) + "n prot" + chr(233) + "sica",
+    "dental_filling": "Empaste o restauraci" + chr(243) + "n dental",
+    "endodontic_treatment": "Tratamiento de conductos visible",
+    "caries": "Posible caries",
+    "bone_resorption": "Posible p" + chr(233) + "rdida de hueso de soporte",
+    "impacted_tooth": "Posible diente retenido (impactado)",
+    "periapical_lesion": "Posible hallazgo junto a la punta de la ra" + chr(237) + "z",
+    "retained_root": "Posible resto de ra" + chr(237) + "z dental",
+    "furcation_lesion": "Posible hallazgo entre las ra" + chr(237) + "ces",
+    "orthodontic_device": "Dispositivo de ortodoncia",
+    "surgical_device": "Dispositivo quir" + chr(250) + "rgico",
+}
+PREDICTION_FINDINGS = {"caries", "bone_resorption", "impacted_tooth", "periapical_lesion", "retained_root", "furcation_lesion"}
+PREDICTION_NOTES = {
+    "impacted_tooth": "Podría ser un diente que no alcanzó su posición normal. La IA no determina si necesita tratamiento.",
+    "caries": "El modelo marca una zona candidata; el odontólogo debe confirmarla o descartarla.",
+    "bone_resorption": "El modelo señala una zona; no determina por sí solo la causa ni la gravedad.",
+    "periapical_lesion": "Revisar la zona señalada junto a la raíz en la imagen completa.",
+    "retained_root": "Revisar la zona señalada; la etiqueta no confirma que exista un resto radicular.",
+    "furcation_lesion": "Revisar la zona entre raíces; la etiqueta requiere confirmación profesional.",
+}
+
+
+def _predictions_for_display(predictions):
+    """Add readable labels without changing saved model output."""
+    presented = []
+    for prediction in predictions or []:
+        if not isinstance(prediction, dict):
+            continue
+        item = dict(prediction)
+        class_key = str(item.get("class", "")).strip().lower()
+        item["display_class"] = PREDICTION_LABELS.get(class_key, class_key.replace("_", " ").capitalize() or "Hallazgo sin etiqueta")
+        item["display_group"] = "Hallazgo candidato para revisar" if class_key in PREDICTION_FINDINGS else "Estructura o tratamiento reconocido por el modelo"
+        item["display_note"] = PREDICTION_NOTES.get(
+            class_key,
+            "El modelo reconoce una estructura o tratamiento; no significa, por sí solo, que esté mal."
+            if class_key not in PREDICTION_FINDINGS
+            else "El modelo lo marca como candidato; debe confirmarse con la valoración profesional.",
+        )
+        try:
+            item["model_score"] = max(0, min(100, round(float(item.get("confidence", 0)) * 100)))
+        except (TypeError, ValueError):
+            item["model_score"] = None
+        presented.append(item)
+    return presented
+
+
+
+def _accessible_patient(request, patient_pk):
+    return get_object_or_404(visible_patients(request.user), pk=patient_pk)
+
+
+def _accessible_radiograph(request, pk, **filters):
+    return get_object_or_404(
+        Radiograph.objects.select_related("patient", "uploaded_by")
+        .filter(patient__in=visible_patients(request.user), is_archived=False),
+        pk=pk,
+        patient__is_active=True,
+        **filters,
+    )
+
 
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_list(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
-    radiographs = list(Radiograph.objects.filter(patient=patient).select_related(
+    patient = _accessible_patient(request, patient_pk)
+    radiographs = list(Radiograph.objects.filter(patient=patient, is_archived=False).select_related(
         "uploaded_by",
         "review__reviewed_by",
     ))
     for radiograph in radiographs:
         radiograph.integrity_record = latest_record_for(radiograph)
     record_event(request, "radiograph.list_viewed", "patient", patient.pk)
-    provider = RoboflowProvider()
+    provider = get_radiograph_provider()
     claude_provider = AnthropicReportProvider()
     return render(
         request,
@@ -47,6 +113,8 @@ def radiograph_list(request, patient_pk):
             "radiographs": radiographs,
             "integrity_verified": verify_chain(),
             "ai_configured": provider.is_configured,
+            "ai_external": provider.requires_external_consent,
+            "ai_provider_name": provider.provider_name,
             "claude_configured": claude_provider.is_configured,
         },
     )
@@ -55,7 +123,7 @@ def radiograph_list(request, patient_pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_upload(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = _accessible_patient(request, patient_pk)
     if request.method == "POST":
         form = RadiographUploadForm(request.POST, request.FILES)
         if form.is_valid():
@@ -80,7 +148,7 @@ def radiograph_upload(request, patient_pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_image(request, pk):
-    radiograph = get_object_or_404(Radiograph.objects.select_related("patient"), pk=pk)
+    radiograph = _accessible_radiograph(request, pk)
     record_event(request, "radiograph.viewed", "radiograph", radiograph.pk)
     if radiograph.file_format == Radiograph.FileFormat.DICOM:
         with radiograph.image.open("rb") as image_file:
@@ -102,26 +170,26 @@ def radiograph_image(request, pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_detail(request, pk):
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient", "uploaded_by"),
-        pk=pk,
-        patient__is_active=True,
-    )
+    radiograph = _accessible_radiograph(request, pk)
     request.session[f"radiograph_opened_{radiograph.pk}"] = True
     radiograph.integrity_record = latest_record_for(radiograph)
+    presented_predictions = _predictions_for_display(radiograph.analysis_predictions)
     record_event(request, "radiograph.viewer_opened", "radiograph", radiograph.pk)
     return render(
         request,
         "radiographs/radiograph_viewer.html",
         {
             "radiograph": radiograph,
+            "presented_predictions": presented_predictions,
             "patient": radiograph.patient,
             "image_url": reverse("radiograph_image", args=(radiograph.pk,)),
             "download_url": reverse("radiograph_download", args=(radiograph.pk,)),
             "review_url": reverse("radiograph_review", args=(radiograph.pk,)),
             "analyze_url": reverse("radiograph_analyze", args=(radiograph.pk,)),
             "list_url": reverse("radiograph_list", args=(radiograph.patient_id,)),
-            "ai_configured": RoboflowProvider().is_configured,
+            "ai_configured": get_radiograph_provider().is_configured,
+            "ai_external": get_radiograph_provider().requires_external_consent,
+            "ai_provider_name": get_radiograph_provider().provider_name,
             "integrity_verified": verify_chain(),
             "tooth_choices": FDI_TEETH,
             "claude_configured": AnthropicReportProvider().is_configured,
@@ -134,7 +202,7 @@ def radiograph_detail(request, pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_download(request, pk):
-    radiograph = get_object_or_404(Radiograph.objects.select_related("patient"), pk=pk)
+    radiograph = _accessible_radiograph(request, pk)
     record_event(request, "radiograph.downloaded", "radiograph", radiograph.pk)
     content_type = (
         "application/dicom"
@@ -152,11 +220,7 @@ def radiograph_download(request, pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def radiograph_review(request, pk):
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient"),
-        pk=pk,
-        patient__is_active=True,
-    )
+    radiograph = _accessible_radiograph(request, pk)
     existing_review = RadiographReview.objects.filter(radiograph=radiograph).first()
     if request.method == "POST":
         form = RadiographReviewForm(request.POST)
@@ -243,7 +307,7 @@ def radiograph_training_export(request):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
     patient_pk = request.POST.get("patient_pk")
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = _accessible_patient(request, patient_pk)
     if request.POST.get("confirm_export") != "on":
         messages.error(request, "Confirma la exportación del conjunto anonimizado.")
         return redirect("radiograph_list", patient_pk=patient.pk)
@@ -252,6 +316,8 @@ def radiograph_training_export(request):
         training_consent_confirmed=True,
         training_image_clear=True,
         radiograph__patient__is_active=True,
+        radiograph__is_archived=False,
+        radiograph__patient__in=visible_patients(request.user),
     ).select_related("radiograph", "radiograph__patient")
     eligible_reviews = [
         review
@@ -293,23 +359,17 @@ def radiograph_training_export(request):
 def radiograph_delete(request, pk):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient"),
-        pk=pk,
-        patient__is_active=True,
-    )
-    if request.POST.get("confirm_delete") != "on":
-        messages.error(request, "Confirma la eliminación de la radiografía para continuar.")
+    radiograph = _accessible_radiograph(request, pk)
+    if request.POST.get("confirm_archive") != "on":
+        messages.error(request, "Confirma el archivo de la radiografía para continuar.")
         return redirect("radiograph_list", patient_pk=radiograph.patient_id)
 
-    file_name = radiograph.image.name
-    file_storage = radiograph.image.storage
     patient_pk = radiograph.patient_id
     with transaction.atomic():
-        record_event(request, "radiograph.deleted", "radiograph", radiograph.pk)
-        radiograph.delete()
-        transaction.on_commit(lambda: file_storage.delete(file_name))
-    messages.success(request, "La radiografía y su revisión se eliminaron del expediente.")
+        radiograph.is_archived = True
+        radiograph.save(update_fields=("is_archived",))
+        record_event(request, "radiograph.archived", "radiograph", radiograph.pk)
+    messages.success(request, "Radiografía archivada. El archivo y su revisión se conservaron.")
     return redirect("radiograph_list", patient_pk=patient_pk)
 
 
@@ -318,11 +378,8 @@ def radiograph_delete(request, pk):
 def radiograph_report(request, pk):
     if request.method not in {"GET", "POST"}:
         return HttpResponseNotAllowed(["GET", "POST"])
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient", "uploaded_by"),
-        pk=pk,
-        patient__is_active=True,
-        analysis_status=Radiograph.AnalysisStatus.COMPLETED,
+    radiograph = _accessible_radiograph(
+        request, pk, analysis_status=Radiograph.AnalysisStatus.COMPLETED
     )
     clinical_text = None
     if request.method == "POST":
@@ -367,19 +424,20 @@ def radiograph_report(request, pk):
 def _legacy_analyze_radiograph(request, pk):
     if request.method != "POST":
         return redirect("radiograph_list", patient_pk=get_object_or_404(Radiograph, pk=pk).patient_id)
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient"),
-        pk=pk,
-        patient__is_active=True,
-    )
-    if request.POST.get("confirm_external_consent") != "on":
+    radiograph = _accessible_radiograph(request, pk)
+    provider = get_radiograph_provider()
+    if provider.requires_external_consent:
+        consent = AITransferConsent.objects.filter(patient=radiograph.patient).first()
+        if not consent or consent.action != AITransferConsent.Action.GRANT:
+            messages.error(request, "Registra primero la autorización documentada del paciente para el análisis con proveedor externo.")
+            return redirect("ai_transfer_consent", patient_pk=radiograph.patient_id)
+    if provider.requires_external_consent and request.POST.get("confirm_external_consent") != "on":
         messages.error(
             request,
             "Confirma que existe autorización para enviar esta imagen a Roboflow antes de analizarla.",
         )
         return redirect("radiograph_list", patient_pk=radiograph.patient_id)
 
-    provider = RoboflowProvider()
     if not provider.is_configured:
         messages.error(
             request,
@@ -409,7 +467,7 @@ def _legacy_analyze_radiograph(request, pk):
     )
     try:
         predictions = provider.analyze_radiograph(radiograph)
-    except (RoboflowInferenceError, OSError, ValueError) as error:
+    except (LocalYOLOError, RoboflowInferenceError, RadiographEnsembleError, OSError, ValueError) as error:
         radiograph.analysis_status = Radiograph.AnalysisStatus.ERROR
         radiograph.analysis_error = str(error)[:80]
         radiograph.save(update_fields=("analysis_status", "analysis_error"))
@@ -451,14 +509,16 @@ def _legacy_analyze_radiograph(request, pk):
 @roles_required(*CLINICAL_ROLES)
 def analyze_radiograph(request, pk):
     if request.method != "POST":
-        radiograph = get_object_or_404(Radiograph, pk=pk)
+        radiograph = _accessible_radiograph(request, pk)
         return redirect("radiograph_detail", pk=radiograph.pk)
-    radiograph = get_object_or_404(
-        Radiograph.objects.select_related("patient"),
-        pk=pk,
-        patient__is_active=True,
-    )
-    if request.POST.get("confirm_external_consent") != "on":
+    radiograph = _accessible_radiograph(request, pk)
+    provider = get_radiograph_provider()
+    if provider.requires_external_consent:
+        consent = AITransferConsent.objects.filter(patient=radiograph.patient).first()
+        if not consent or consent.action != AITransferConsent.Action.GRANT:
+            messages.error(request, "Registra primero la autorización documentada del paciente para el análisis con proveedor externo.")
+            return redirect("ai_transfer_consent", patient_pk=radiograph.patient_id)
+    if provider.requires_external_consent and request.POST.get("confirm_external_consent") != "on":
         messages.error(request, "Confirma la autorización antes de enviar la imagen al proveedor externo.")
         return redirect("radiograph_detail", pk=radiograph.pk)
 
@@ -467,9 +527,8 @@ def analyze_radiograph(request, pk):
         messages.error(request, "Abre primero esta radiografía en el visor para iniciar el análisis.")
         return redirect("radiograph_list", patient_pk=radiograph.patient_id)
 
-    provider = RoboflowProvider()
     if not provider.is_configured:
-        messages.error(request, "El análisis no está configurado. Revisa las variables de Roboflow en .env.")
+        messages.error(request, "El análisis no está configurado. Solicita al administrador que revise el proveedor en .env.")
         return redirect("radiograph_detail", pk=radiograph.pk)
     if radiograph.analysis_status == Radiograph.AnalysisStatus.PROCESSING:
         messages.info(request, "El análisis de esta radiografía ya está en curso.")

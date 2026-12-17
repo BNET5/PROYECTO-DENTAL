@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Autorización para análisis externo · SADiR{% endblock %}
+{% block content %}
+<main class="container" style="max-width:760px;margin:2rem auto">
+  <h1>Autorización para análisis externo</h1>
+  <p>Paciente: <strong>{{ patient }}</strong></p>
+  <p>Esta autorización permite enviar la radiografía al proveedor externo Roboflow para el análisis asistido. El modelo YOLO local procesa la imagen dentro del sistema. La autorización es opcional y su revocación impide nuevos envíos.</p>
+  <p>El personal debe obtener y conservar la decisión informada del paciente mediante el procedimiento y documento aprobados por la clínica. Este registro electrónico deja constancia de que ese documento existe; no lo reemplaza ni certifica por sí solo el cumplimiento legal.</p>
+  {% if latest_consent %}
+    <p>Último evento: <strong>{{ latest_consent.get_action_display }}</strong>, {{ latest_consent.recorded_at|date:"d/m/Y H:i" }}, registrado por {{ latest_consent.recorded_by }}.</p>
+  {% else %}<p>No existe un evento de autorización registrado.</p>{% endif %}
+  <form method="post">{% csrf_token %}
+    <label style="display:block;margin:1rem 0"><input type="checkbox" name="confirm_documented_consent" required> Confirmo que la decisión del paciente está documentada en el expediente según el procedimiento de la clínica.</label>
+    <button class="button primary" name="action" value="grant" type="submit">Registrar autorización</button>
+    <button class="button" name="action" value="revoke" type="submit">Registrar revocación</button>
+  </form>
+</main>
+{% endblock %}

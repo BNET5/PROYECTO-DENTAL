@@ -3,12 +3,17 @@ import hashlib
 import hmac
 import io
 import json
+import os
+import sqlite3
 import tempfile
 import zipfile
 from datetime import timedelta
+from pathlib import Path
 from unittest.mock import patch
 
 from django.core import mail
+from django.core.management.base import CommandError
+from django.db import connection
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TransactionTestCase, override_settings
 from django.urls import reverse
@@ -18,6 +23,9 @@ from pydicom.dataset import FileDataset, FileMetaDataset
 from pydicom.uid import ExplicitVRLittleEndian, SecondaryCaptureImageStorage, generate_uid
 import numpy as np
 from django.core.management import call_command
+from django.core.exceptions import ValidationError
+from django.core.cache import cache
+from accounts.validators import SADiRPasswordValidator
 
 from accounts.models import User
 from appointments.models import Appointment
@@ -28,7 +36,7 @@ from ai_integration.roboflow import RoboflowInferenceError, RoboflowProvider, _v
 from medical_records.models import MedicalRecord, MedicalRecordVersion
 from odontograms.models import OdontogramFinding
 from patients.models import Patient
-from radiographs.models import Radiograph, RadiographReview
+from radiographs.models import AITransferConsent, Radiograph, RadiographReview
 from treatments.models import Treatment
 from whatsapp.client import WhatsAppAPIError, send_template_message
 from whatsapp.configuration import WhatsAppConfiguration
@@ -50,6 +58,7 @@ class ClinicalWorkflowTests(TransactionTestCase):
             document_number="TEST-001",
             created_by=self.receptionist,
         )
+        self.patient.assigned_dentists.add(self.dentist)
 
     def test_login_shows_password_recovery_link(self):
         response = self.client.get(reverse("login"))
@@ -57,11 +66,118 @@ class ClinicalWorkflowTests(TransactionTestCase):
         self.assertContains(response, "¿Olvidaste tu contraseña?")
         self.assertContains(response, f'href="{reverse("password_reset")}"')
 
+    def test_security_headers_are_applied(self):
+        response = self.client.get(reverse("login"))
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+        self.assertIn("frame-ancestors 'none'", response["Content-Security-Policy"])
+        self.assertEqual(response["Permissions-Policy"], "camera=(), microphone=(), geolocation=(self)")
+
+    def test_password_validator_requires_iso_security_mix(self):
+        validator = SADiRPasswordValidator()
+        with self.assertRaises(ValidationError):
+            validator.validate("alllowercase123")
+        validator.validate("SadirSeguro123!")
+
+    def test_failed_logins_are_audited_and_lock_out(self):
+        cache.clear()
+        for attempt in range(5):
+            response = self.client.post(
+                reverse("login"),
+                {"username": "dentist", "password": "incorrect"},
+                HTTP_X_FORWARDED_FOR=f"198.51.100.{attempt + 1}",
+                follow=True,
+            )
+        self.assertContains(response, "15 minutos")
+        self.assertTrue(
+            AuditEvent.objects.filter(
+                action="account.login",
+                outcome="failure",
+                resource_id="dentist",
+            ).exists()
+        )
+
     def test_new_superuser_receives_administrator_role(self):
         administrator = User.objects.create_superuser(
             username="system-admin", password="Test-password-93!"
         )
         self.assertEqual(administrator.role, User.Role.ADMINISTRATOR)
+
+    def test_dentist_cannot_open_unassigned_patient_by_url(self):
+        other_dentist = User.objects.create_user(
+            username="other-dentist", password="Test-password-93!", role=User.Role.DENTIST
+        )
+        unassigned_patient = Patient.objects.create(
+            first_name="Sin",
+            last_name="Asignación",
+            document_number="TEST-UNASSIGNED",
+            created_by=self.receptionist,
+        )
+        self.client.force_login(other_dentist)
+
+        for route in ("patient_detail", "record_detail", "odontogram_detail", "treatment_list", "radiograph_list"):
+            with self.subTest(route=route):
+                response = self.client.get(reverse(route, args=(unassigned_patient.pk,)))
+                self.assertEqual(response.status_code, 404)
+
+    def test_dentist_created_patient_is_assigned_to_creator(self):
+        self.client.force_login(self.dentist)
+        response = self.client.post(
+            reverse("patient_create"),
+            {
+                "first_name": "Nuevo",
+                "last_name": "Paciente",
+                "document_number": "TEST-002",
+                "phone": "",
+                "email": "",
+                "birth_date": "",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        created_patient = Patient.objects.get(document_number="TEST-002")
+        self.assertTrue(created_patient.assigned_dentists.filter(pk=self.dentist.pk).exists())
+
+    def test_sqlite_backup_is_encrypted_and_restore_refuses_a_nonempty_database(self):
+        encryption_key = base64.urlsafe_b64encode(b"sadir-test-key-32-bytes-long!!!!").decode()
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            output_path = Path(temporary_dir) / "sadir.sadir"
+            media_root = Path(temporary_dir) / "private_media"
+            media_root.mkdir()
+            with override_settings(PRIVATE_MEDIA_ROOT=media_root):
+                with patch.dict(os.environ, {"BACKUP_ENCRYPTION_KEY": encryption_key}):
+                    call_command("backup_sadir", output=str(output_path), verbosity=0)
+                self.assertTrue(output_path.is_file())
+                self.assertTrue(output_path.read_bytes().startswith(b"SADIRBK1"))
+                with self.assertRaises(CommandError):
+                    from config.management.commands.restore_sadir import Command as RestoreCommand
+
+                    RestoreCommand._restore_sqlite(Path(temporary_dir) / "snapshot.sqlite3")
+
+    def test_sqlite_snapshot_restores_to_an_empty_database(self):
+        from config.management.commands.restore_sadir import Command as RestoreCommand
+
+        with tempfile.TemporaryDirectory() as temporary_dir:
+            snapshot_path = Path(temporary_dir) / "snapshot.sqlite3"
+            target_path = Path(temporary_dir) / "empty.sqlite3"
+            source = sqlite3.connect(snapshot_path)
+            connection.ensure_connection()
+            connection.connection.backup(source)
+            source.close()
+            sqlite3.connect(target_path).close()
+
+            from django.db.backends.sqlite3.base import DatabaseWrapper
+
+            restore_settings = connection.settings_dict.copy()
+            restore_settings["NAME"] = str(target_path)
+            restore_connection = DatabaseWrapper(restore_settings, alias="restore_test")
+            RestoreCommand._restore_sqlite(snapshot_path, restore_connection)
+            restored_database = sqlite3.connect(target_path)
+            try:
+                self.assertEqual(
+                    restored_database.execute("SELECT COUNT(*) FROM patients_patient").fetchone()[0],
+                    1,
+                )
+            finally:
+                restored_database.close()
 
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_password_reset_email_can_set_a_new_password(self):
@@ -552,6 +668,40 @@ class ClinicalWorkflowTests(TransactionTestCase):
                 self.assertEqual(image_response["Cache-Control"], "private, no-store")
                 image_response.close()
 
+    def test_archiving_radiograph_preserves_file_and_blocks_direct_access(self):
+        self.client.force_login(self.dentist)
+        self.patient.assigned_dentists.add(self.dentist)
+        with tempfile.TemporaryDirectory() as media_root:
+            with override_settings(MEDIA_ROOT=media_root):
+                radiograph = Radiograph.objects.create(
+                    patient=self.patient,
+                    image=self.png_upload(),
+                    file_format=Radiograph.FileFormat.PNG,
+                    radiograph_type=Radiograph.Type.PERIAPICAL,
+                    uploaded_by=self.dentist,
+                )
+                review = RadiographReview.objects.create(
+                    radiograph=radiograph,
+                    reviewed_by=self.dentist,
+                    no_caries_observed=True,
+                )
+                image_path = radiograph.image.name
+                storage = radiograph.image.storage
+
+                response = self.client.post(
+                    reverse("radiograph_delete", args=(radiograph.pk,)),
+                    {"confirm_archive": "on"},
+                )
+                self.assertEqual(response.status_code, 302)
+                radiograph.refresh_from_db()
+                self.assertTrue(radiograph.is_archived)
+                self.assertTrue(storage.exists(image_path))
+                self.assertTrue(RadiographReview.objects.filter(pk=review.pk).exists())
+                self.assertEqual(
+                    self.client.get(reverse("radiograph_image", args=(radiograph.pk,))).status_code,
+                    404,
+                )
+
     def test_dicom_is_validated_stored_and_served_as_preview_and_original(self):
         self.client.force_login(self.dentist)
         with tempfile.TemporaryDirectory() as media_root:
@@ -606,8 +756,8 @@ class ClinicalWorkflowTests(TransactionTestCase):
                 response = self.client.get(reverse("radiograph_detail", args=(radiograph.pk,)))
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, "Visor radiográfico")
-                self.assertContains(response, "possible_caries")
-                self.assertContains(response, "YOLO local: no hay pesos dentales entrenados")
+                self.assertContains(response, "Possible caries")
+                self.assertContains(response, "Modelo:")
                 self.assertContains(response, "no identifica ni asigna automáticamente")
 
     def test_jpeg_upload_is_recognized_and_saved_with_safe_extension(self):
@@ -768,6 +918,11 @@ class ClinicalWorkflowTests(TransactionTestCase):
                     radiograph_type=Radiograph.Type.PERIAPICAL,
                     uploaded_by=self.dentist,
                 )
+                AITransferConsent.objects.create(
+                    patient=self.patient,
+                    action=AITransferConsent.Action.GRANT,
+                    recorded_by=self.dentist,
+                )
                 with patch.object(RoboflowProvider, "analyze_radiograph") as analyze:
                     response = self.client.post(
                         reverse("radiograph_analyze", args=(radiograph.pk,)),
@@ -781,6 +936,7 @@ class ClinicalWorkflowTests(TransactionTestCase):
     @override_settings(
         ROBOFLOW_API_KEY="test-private-key",
         ROBOFLOW_MODEL_ID="clinic-caries/3",
+        RADIOGRAPH_AI_PROVIDER="roboflow",
     )
     def test_roboflow_analysis_saves_confirmed_experimental_results(self):
         self.client.force_login(self.dentist)
@@ -792,6 +948,11 @@ class ClinicalWorkflowTests(TransactionTestCase):
                     file_format=Radiograph.FileFormat.PNG,
                     radiograph_type=Radiograph.Type.PERIAPICAL,
                     uploaded_by=self.dentist,
+                )
+                AITransferConsent.objects.create(
+                    patient=self.patient,
+                    action=AITransferConsent.Action.GRANT,
+                    recorded_by=self.dentist,
                 )
                 predictions = [{"class": "possible_caries", "confidence": 0.91}]
                 with patch.object(
@@ -821,7 +982,7 @@ class ClinicalWorkflowTests(TransactionTestCase):
                     ).exists()
                 )
                 page = self.client.get(reverse("radiograph_detail", args=(radiograph.pk,)))
-                self.assertContains(page, "possible_caries")
+                self.assertContains(page, "Possible caries")
                 self.assertContains(page, "Los señalamientos son experimentales y no son diagnósticos")
                 self.assertContains(
                     page,
@@ -1115,7 +1276,7 @@ class ClinicalWorkflowTests(TransactionTestCase):
                 self.assertEqual(response.status_code, 302)
                 self.assertEqual(RadiographReview.objects.count(), 1)
 
-    @override_settings(ROBOFLOW_API_KEY="", ROBOFLOW_MODEL_ID="")
+    @override_settings(ROBOFLOW_API_KEY="", ROBOFLOW_MODEL_ID="", RADIOGRAPH_AI_PROVIDER="roboflow")
     def test_roboflow_analysis_reports_missing_configuration_without_sending(self):
         self.client.force_login(self.dentist)
         with tempfile.TemporaryDirectory() as media_root:
@@ -1126,6 +1287,11 @@ class ClinicalWorkflowTests(TransactionTestCase):
                     file_format=Radiograph.FileFormat.PNG,
                     radiograph_type=Radiograph.Type.PERIAPICAL,
                     uploaded_by=self.dentist,
+                )
+                AITransferConsent.objects.create(
+                    patient=self.patient,
+                    action=AITransferConsent.Action.GRANT,
+                    recorded_by=self.dentist,
                 )
                 with patch.object(RoboflowProvider, "analyze_radiograph") as analyze:
                     self.client.get(reverse("radiograph_detail", args=(radiograph.pk,)))
@@ -1233,3 +1399,65 @@ class ClinicalWorkflowTests(TransactionTestCase):
         self.assertFalse(
             self.patient.whatsapp_consents.order_by("-recorded_at", "-pk").first().consented
         )
+
+    @override_settings(FHIR_API_BEARER_TOKEN="test-fhir-secret", FHIR_API_USER_ID="")
+    def test_fhir_api_requires_configured_account_and_token(self):
+        response = self.client.get(reverse("fhir-metadata"))
+        self.assertEqual(response.status_code, 503)
+
+    @override_settings(FHIR_API_BEARER_TOKEN="test-fhir-secret", FHIR_API_USER_ID="1")
+    def test_fhir_patient_read_is_authenticated_scoped_and_audited(self):
+        with override_settings(FHIR_API_USER_ID=str(self.dentist.pk)):
+            response = self.client.get(
+                reverse("fhir-search", kwargs={"resource_type": "Patient"}),
+                HTTP_AUTHORIZATION="Bearer test-fhir-secret",
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/fhir+json; charset=utf-8")
+        self.assertEqual(response.json()["resourceType"], "Bundle")
+        self.assertEqual(response.json()["entry"][0]["resource"]["resourceType"], "Patient")
+        self.assertTrue(AuditEvent.objects.filter(action="fhir.read", resource_type="Patient").exists())
+        private_patient = Patient.objects.create(
+            first_name="No asignado",
+            last_name="Prueba",
+            document_number="TEST-PRIVATE-FHIR",
+            created_by=self.receptionist,
+        )
+        with override_settings(FHIR_API_USER_ID=str(self.dentist.pk)):
+            private_read = self.client.get(
+                reverse("fhir-read", kwargs={"resource_type": "Patient", "resource_id": private_patient.pk}),
+                HTTP_AUTHORIZATION="Bearer test-fhir-secret",
+            )
+        self.assertEqual(private_read.status_code, 404)
+        denied = self.client.get(
+            reverse("fhir-search", kwargs={"resource_type": "Patient"}),
+            HTTP_AUTHORIZATION="Bearer wrong-token",
+        )
+        self.assertEqual(denied.status_code, 401)
+
+    @override_settings(FHIR_API_BEARER_TOKEN="test-fhir-secret", FHIR_API_USER_ID="1")
+    def test_fhir_api_rejects_write_methods(self):
+        response = self.client.post(
+            reverse("fhir-search", kwargs={"resource_type": "Patient"}),
+            HTTP_AUTHORIZATION="Bearer test-fhir-secret",
+        )
+        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response["Allow"], "GET")
+
+    def test_ai_transfer_consent_grant_and_revocation_are_persisted(self):
+        self.client.force_login(self.dentist)
+        url = reverse("ai_transfer_consent", args=(self.patient.pk,))
+        granted = self.client.post(url, {"confirm_documented_consent": "on", "action": "grant"})
+        self.assertEqual(granted.status_code, 302)
+        consent = AITransferConsent.objects.filter(patient=self.patient).first()
+        self.assertEqual(consent.action, AITransferConsent.Action.GRANT)
+        with self.assertRaises(ValueError):
+            consent.save()
+        with self.assertRaises(ValueError):
+            AITransferConsent.objects.filter(pk=consent.pk).update(purpose="changed")
+        revoked = self.client.post(url, {"confirm_documented_consent": "on", "action": "revoke"})
+        self.assertEqual(revoked.status_code, 302)
+        consent.refresh_from_db()
+        latest = AITransferConsent.objects.filter(patient=self.patient).first()
+        self.assertEqual(latest.action, AITransferConsent.Action.REVOKE)
+        self.assertTrue(AuditEvent.objects.filter(action="ai_transfer_consent.revoked").exists())

@@ -1,4 +1,6 @@
 Django>=5.2,<5.3
+gunicorn>=23,<24
+whitenoise>=6.9,<7
 psycopg[binary]>=3.2,<4
 argon2-cffi>=23.1,<26
 Pillow>=11,<13
@@ -8,3 +10,7 @@ python-dotenv>=1.0,<2
 reportlab>=4.2,<5
 cryptography>=44,<47
 celery[redis]>=5.4,<6
+ultralytics>=8.3,<9
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0+cpu
+torchvision==0.26.0+cpu

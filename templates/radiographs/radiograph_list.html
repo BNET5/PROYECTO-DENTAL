@@ -6,18 +6,19 @@
   <div><span class="eyebrow">EXPEDIENTE ODONTOLÓGICO</span><h1>Radiografías</h1><p class="page-intro">{{ patient.first_name }} {{ patient.last_name }} · Documento {{ patient.document_number }}</p></div>
   <a class="button primary" href="{% url 'radiograph_upload' patient.pk %}">＋ Cargar radiografía</a>
 </div>
-<form method="post" action="{% url 'radiograph_training_export' %}" class="training-export-form">
-  {% csrf_token %}
-  <input type="hidden" name="patient_pk" value="{{ patient.pk }}">
-  <label class="consent-check"><input type="checkbox" name="confirm_export" value="on" required>Confirmo que descargaré un conjunto de entrenamiento con casos autorizados y revisados por odontología.</label>
-  <button class="button secondary" type="submit">Exportar conjunto para entrenamiento</button>
-  <small>Descarga los casos autorizados de la clínica en formato COCO. No entrena ni publica un modelo automáticamente.</small>
-</form>
-<section class="integration-warning"><span class="warning-symbol">!</span><p><strong>Los archivos DICOM, JPEG y PNG se guardan en el expediente privado del paciente.</strong><br>El análisis experimental se ejecuta en Roboflow Cloud solo cuando el personal confirma la autorización para compartir esa imagen. Sus resultados son orientativos y requieren revisión profesional.</p></section>
-<section class="integration-warning"><p><strong>Integridad de análisis SHA-256:</strong> {% if integrity_verified %}cadena verificada{% else %}se detectó una alteración en la cadena{% endif %}. El hash permite detectar cambios en los registros.</p></section>
-{% if not ai_configured %}
-<section class="setup-reminder radiograph-ai-setup"><strong>Análisis de IA sin configurar</strong><span>Para habilitarlo, añade <code>ROBOFLOW_API_KEY</code> y <code>ROBOFLOW_MODEL_ID=proyecto/version</code> al archivo privado <code>.env</code> y reinicia SADiR.</span><span>Usa un modelo que haya sido entrenado y probado con radiografías dentales. La inferencia en la nube puede consumir créditos.</span></section>
-{% endif %}
+<details class="model-tools"><summary>Herramientas de evaluación del modelo</summary>
+  <form method="post" action="{% url 'radiograph_training_export' %}" class="training-export-form">
+    {% csrf_token %}<input type="hidden" name="patient_pk" value="{{ patient.pk }}">
+    <label class="consent-check"><input type="checkbox" name="confirm_export" value="on" required>Confirmo que descargaré solo casos autorizados y revisados por odontología.</label>
+    <button class="button secondary" type="submit">Exportar casos autorizados</button>
+    <small>Descarga un conjunto COCO. No entrena ni publica un modelo automáticamente.</small>
+  </form>
+</details>
+<section class="ai-mode-notice {% if ai_external %}ai-mode-external{% else %}ai-mode-local{% endif %}" aria-live="polite">
+{% if ai_configured %}{% if ai_external %}<strong>Proveedor externo: {{ ai_provider_name }}.</strong><p>La imagen solo se enviará desde el visor después de confirmar autorización. El resultado es experimental y requiere revisión profesional.</p>{% else %}<strong>Modelo local: {{ ai_provider_name }}.</strong><p>La imagen se procesa en este equipo. El resultado es experimental; no es un diagnóstico.</p>{% endif %}
+{% else %}{% if ai_external %}<strong>Proveedor de análisis sin configurar.</strong><p>Un administrador debe completar la configuración antes de analizar imágenes.</p>{% else %}<strong>Modelo local no disponible.</strong><p>Un administrador debe revisar dependencias y pesos. El análisis no puede ejecutarse por ahora.</p>{% endif %}{% endif %}
+</section>
+<section class="integration-warning"><p><strong>Archivos privados:</strong> DICOM, JPEG y PNG se conservan en el expediente. <strong>Integridad SHA-256:</strong> {% if integrity_verified %}verificada{% else %}no verificada; solicitar revisión técnica{% endif %}. El hash detecta cambios en registros, pero no cifra la imagen.</p></section>
 <div class="radiograph-grid">
   {% for image in radiographs %}
   <article class="radiograph-card">
@@ -33,9 +34,9 @@
       <p class="review-status">Revisada por {{ image.review.reviewed_by }} · {{ image.review.reviewed_at|date:"d/m/Y H:i" }}{% if image.review.training_consent_confirmed and image.review.training_image_clear %} · Autorizada para entrenamiento{% else %} · No autorizada para entrenamiento{% endif %}</p>
       {% endif %}
       <a class="button primary radiograph-open-viewer" href="{% url 'radiograph_detail' image.pk %}">Abrir visor y análisis</a>
-      <form method="post" action="{% url 'radiograph_delete' image.pk %}" onsubmit="return confirm('¿Eliminar permanentemente esta radiografía del expediente?')">
-        {% csrf_token %}<input type="hidden" name="confirm_delete" value="on">
-        <button class="button" type="submit">Eliminar radiografía</button>
+      <form method="post" action="{% url 'radiograph_delete' image.pk %}" onsubmit="return confirm('¿Archivar esta radiografía? El archivo y la revisión se conservarán.')">
+        {% csrf_token %}<input type="hidden" name="confirm_archive" value="on">
+        <button class="button" type="submit">Archivar radiografía</button>
       </form>
     </div>
   </article>

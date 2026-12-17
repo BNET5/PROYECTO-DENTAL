@@ -63,6 +63,11 @@ class Radiograph(models.Model):
         default=False,
         help_text="Imagen generada para pruebas de interfaz; no es una radiografía clínica.",
     )
+    is_archived = models.BooleanField(
+        "archivada",
+        default=False,
+        help_text="Oculta la radiografía del expediente activo sin borrar el archivo ni su revisión.",
+    )
     uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     uploaded_at = models.DateTimeField("cargada", auto_now_add=True)
 
@@ -96,6 +101,41 @@ class RadiographReview(models.Model):
 
     def __str__(self):
         return f"Radiograph review {self.radiograph_id}"
+
+
+class AITransferConsentQuerySet(models.QuerySet):
+    def update(self, **kwargs):
+        raise ValueError("Los eventos de consentimiento no se pueden modificar en bloque.")
+
+    def delete(self):
+        raise ValueError("Los eventos de consentimiento no se pueden eliminar en bloque.")
+
+
+class AITransferConsent(models.Model):
+    """Append-only record of authorization events for external AI processing."""
+
+    class Action(models.TextChoices):
+        GRANT = "grant", "Autorización registrada"
+        REVOKE = "revoke", "Autorización revocada"
+
+    patient = models.ForeignKey(Patient, on_delete=models.PROTECT, related_name="ai_transfer_consents")
+    action = models.CharField(max_length=10, choices=Action.choices)
+    purpose = models.CharField(max_length=240, default="Análisis de radiografía por proveedor externo de IA")
+    consent_version = models.CharField(max_length=30, default="1.0")
+    recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+    objects = AITransferConsentQuerySet.as_manager()
+
+    class Meta:
+        ordering = ("-recorded_at", "-pk")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            raise ValueError("Los eventos de consentimiento son inmutables.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValueError("Los eventos de consentimiento no se pueden eliminar.")
 
 
 class RadiographAnalysisAudit(models.Model):

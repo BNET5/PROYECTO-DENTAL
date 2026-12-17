@@ -7,7 +7,7 @@ from audit.services import record_event
 from medical_records.forms import MedicalRecordForm
 from medical_records.models import CLINICAL_FIELDS, MedicalRecord, MedicalRecordVersion
 from patients.models import Patient
-from patients.permissions import roles_required
+from patients.permissions import roles_required, visible_patients
 
 CLINICAL_ROLES = ("administrator", "dentist")
 
@@ -15,7 +15,7 @@ CLINICAL_ROLES = ("administrator", "dentist")
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def record_detail(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     record = MedicalRecord.objects.filter(patient=patient).first()
     record_event(request, "medical_record.viewed", "medical_record", record.pk if record else patient.pk)
     return render(
@@ -28,7 +28,7 @@ def record_detail(request, patient_pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def record_edit(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     record = MedicalRecord.objects.filter(patient=patient).first()
     original_snapshot = (
         {field: getattr(record, field) for field in CLINICAL_FIELDS.names} if record else None

@@ -1,0 +1,170 @@
+name: sadir
+
+x-sadir-environment: &sadir-environment
+  DEBUG: "false"
+  SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in deploy/.env.production}
+  ALLOWED_HOSTS: ${DOMAIN:?Set DOMAIN in deploy/.env.production}
+  CSRF_TRUSTED_ORIGINS: https://${DOMAIN:?Set DOMAIN in deploy/.env.production}
+  DB_ENGINE: postgres
+  DB_NAME: ${POSTGRES_DB:-sadir}
+  DB_USER: ${DB_APP_USER:-sadir_app}
+  DB_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in deploy/.env.production}
+  DB_SSLMODE: ${DB_SSLMODE:-prefer}
+  DB_HOST: db
+  DB_PORT: "5432"
+  WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WHATSAPP_WEBHOOK_VERIFY_TOKEN: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-}
+  WHATSAPP_APPOINTMENT_TEMPLATE: ${WHATSAPP_APPOINTMENT_TEMPLATE:-}
+  WHATSAPP_TEMPLATE_LANGUAGE: ${WHATSAPP_TEMPLATE_LANGUAGE:-es}
+  EMAIL_BACKEND: ${EMAIL_BACKEND:-django.core.mail.backends.smtp.EmailBackend}
+  EMAIL_HOST: ${EMAIL_HOST:-}
+  EMAIL_PORT: ${EMAIL_PORT:-587}
+  EMAIL_HOST_USER: ${EMAIL_HOST_USER:-}
+  EMAIL_HOST_PASSWORD: ${EMAIL_HOST_PASSWORD:-}
+  EMAIL_USE_TLS: ${EMAIL_USE_TLS:-true}
+  EMAIL_USE_SSL: ${EMAIL_USE_SSL:-false}
+  DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-SADiR <webmaster@localhost>}
+  ROBOFLOW_API_KEY: ${ROBOFLOW_API_KEY:-}
+  ROBOFLOW_MODEL_ID: ${ROBOFLOW_MODEL_ID:-dental-caries-x-ray/6196}
+  RADIOGRAPH_AI_PROVIDER: ${RADIOGRAPH_AI_PROVIDER:-ensemble}
+  YOLO_LOCAL_WEIGHTS: ${YOLO_LOCAL_WEIGHTS:-models/yolo_runs/sadir_panorama_findings_yolov8n_416/weights/best.pt}
+  YOLO_LOCAL_CONFIDENCE: ${YOLO_LOCAL_CONFIDENCE:-0.25}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-6}
+  ANTHROPIC_VERSION: ${ANTHROPIC_VERSION:-2023-06-01}
+  BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:?Set BACKUP_ENCRYPTION_KEY in deploy/.env.production}
+  FHIR_API_BEARER_TOKEN: ${FHIR_API_BEARER_TOKEN:-}
+  FHIR_API_USER_ID: ${FHIR_API_USER_ID:-}
+  CELERY_BROKER_URL: redis://redis:6379/0
+  CELERY_TASK_ALWAYS_EAGER: "false"
+
+services:
+  db:
+    image: postgres:17-alpine
+    command: ["sh", "-c", "chmod +x /docker-entrypoint-initdb.d/10-init-roles.sh && exec docker-entrypoint.sh postgres"]
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sadir}
+      POSTGRES_USER: ${DB_BOOTSTRAP_USER:-sadir_bootstrap}
+      POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?Set DB_BOOTSTRAP_PASSWORD in deploy/.env.production}
+      DB_MIGRATOR_USER: ${DB_MIGRATOR_USER:-sadir_migrator}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in deploy/.env.production}
+      DB_APP_USER: ${DB_APP_USER:-sadir_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in deploy/.env.production}
+      DB_READONLY_USER: ${DB_READONLY_USER:-sadir_readonly}
+      DB_READONLY_PASSWORD: ${DB_READONLY_PASSWORD:?Set DB_READONLY_PASSWORD in deploy/.env.production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../docker/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_BOOTSTRAP_USER:-sadir_bootstrap} -d ${POSTGRES_DB:-sadir}"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 8
+    restart: unless-stopped
+
+  media-init:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    user: root
+    command: ["sh", "-c", "mkdir -p /app/private_media /app/staticfiles && if [ \"$(stat -c '%U' /app/private_media)\" != sadir ]; then chown -R sadir:sadir /app/private_media; fi && if [ \"$(stat -c '%U' /app/staticfiles)\" != sadir ]; then chown -R sadir:sadir /app/staticfiles; fi"]
+    volumes:
+      - private_media:/app/private_media
+      - staticfiles:/app/staticfiles
+      - backup_files:/app/backups
+    restart: "no"
+
+  web:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment: *sadir-environment
+    command:
+      - sh
+      - -c
+      - >-
+        python manage.py collectstatic --noinput &&
+        gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --timeout 120
+    expose:
+      - "8000"
+    volumes:
+      - private_media:/app/private_media
+      - staticfiles:/app/staticfiles
+    depends_on:
+      media-init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    environment:
+      <<: *sadir-environment
+      DB_USER: ${DB_MIGRATOR_USER:-sadir_migrator}
+      DB_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in deploy/.env.production}
+    command: ["python", "manage.py", "migrate", "--noinput"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  worker:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: ["celery", "-A", "config", "worker", "--loglevel=INFO", "--concurrency=1"]
+    environment: *sadir-environment
+    volumes:
+      - private_media:/app/private_media
+    depends_on:
+      media-init:
+        condition: service_completed_successfully
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in deploy/.env.production}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - staticfiles:/srv/static:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  private_media:
+  staticfiles:
+  caddy_data:
+  caddy_config:
+  backup_files:

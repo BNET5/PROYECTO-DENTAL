@@ -10,6 +10,13 @@ class Patient(models.Model):
     email = models.EmailField("correo electrónico", blank=True)
     birth_date = models.DateField("fecha de nacimiento", null=True, blank=True)
     is_active = models.BooleanField("activo", default=True)
+    assigned_dentists = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        blank=True,
+        related_name="assigned_patients",
+        limit_choices_to={"role": "dentist", "is_active": True},
+        verbose_name="odontólogos asignados",
+    )
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

@@ -52,8 +52,11 @@ def appointment_list(request):
         today,
     )
 
+    appointments = Appointment.objects.select_related("patient", "dentist")
+    if request.user.role == "dentist":
+        appointments = appointments.filter(dentist=request.user, patient__assigned_dentists=request.user)
     month_appointments = list(
-        Appointment.objects.select_related("patient", "dentist")
+        appointments
         .filter(scheduled_at__date__gte=month_start, scheduled_at__date__lt=next_month)
         .exclude(status=Appointment.Status.CANCELLED)
         .order_by("scheduled_at")
@@ -100,9 +103,7 @@ def appointment_list(request):
             "selected_appointments": selected_appointments,
             "month_appointment_count": len(month_appointments),
             "day_appointment_count": len(selected_appointments),
-            "today_appointment_count": Appointment.objects.filter(
-                scheduled_at__date=today
-            )
+            "today_appointment_count": appointments.filter(scheduled_at__date=today)
             .exclude(status=Appointment.Status.CANCELLED)
             .count(),
         },
@@ -131,31 +132,34 @@ def _requested_date(value, month_start, today):
 @roles_required(*APPOINTMENT_ROLES)
 def appointment_create(request):
     if request.method == "POST":
-        form = AppointmentForm(request.POST)
+        form = AppointmentForm(request.POST, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 appointment = form.save(commit=False)
                 appointment.created_by = request.user
                 appointment.save()
+                _assign_dentist_to_patient(request, appointment.patient, appointment.dentist)
                 record_event(request, "appointment.created", "appointment", appointment.pk)
             messages.success(request, "Cita registrada.")
             return redirect("appointment_list")
     else:
-        form = AppointmentForm(initial=_appointment_initial(request.GET.get("date")))
+        form = AppointmentForm(initial=_appointment_initial(request.GET.get("date")), user=request.user)
     return render(request, "appointments/appointment_form.html", {"form": form})
 
 
 @login_required
 @roles_required(*APPOINTMENT_ROLES)
 def appointment_edit(request, pk):
-    appointment = get_object_or_404(
-        Appointment.objects.select_related("patient", "dentist"), pk=pk
-    )
+    appointments = Appointment.objects.select_related("patient", "dentist")
+    if request.user.role == "dentist":
+        appointments = appointments.filter(dentist=request.user, patient__assigned_dentists=request.user)
+    appointment = get_object_or_404(appointments, pk=pk)
     if request.method == "POST":
-        form = AppointmentForm(request.POST, instance=appointment)
+        form = AppointmentForm(request.POST, instance=appointment, user=request.user)
         if form.is_valid():
             with transaction.atomic():
                 updated = form.save()
+                _assign_dentist_to_patient(request, updated.patient, updated.dentist)
                 record_event(
                     request,
                     "appointment.updated",
@@ -165,7 +169,7 @@ def appointment_edit(request, pk):
             messages.success(request, "Cita actualizada.")
             return redirect("appointment_list")
     else:
-        form = AppointmentForm(instance=appointment)
+        form = AppointmentForm(instance=appointment, user=request.user)
     return render(
         request,
         "appointments/appointment_form.html",
@@ -179,3 +183,9 @@ def _appointment_initial(value):
     except ValueError:
         return {}
     return {"scheduled_at": f"{selected_date.isoformat()}T09:00"}
+
+
+def _assign_dentist_to_patient(request, patient, dentist):
+    if not patient.assigned_dentists.filter(pk=dentist.pk).exists():
+        patient.assigned_dentists.add(dentist)
+        record_event(request, "patient.dentist_assigned", "patient", patient.pk)

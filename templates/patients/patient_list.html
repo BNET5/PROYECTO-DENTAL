@@ -3,10 +3,11 @@
 {% block breadcrumb %}Pacientes{% endblock %}
 {% block content %}
 <div class="page-heading"><div><span class="eyebrow">GESTIÓN CLÍNICA</span><h1>Pacientes</h1><p class="page-intro">Busca un paciente para acceder a su expediente, odontograma y tratamientos.</p></div><a class="button primary" href="{% url 'patient_create' %}">＋ Nuevo paciente</a></div>
-<form class="search" method="get">
-  <label class="sr-only" for="q">Buscar paciente</label>
-  <input id="q" name="q" value="{{ query }}" placeholder="Nombre, documento o teléfono">
-  <button class="button" type="submit">Buscar</button>
+<form class="search" method="get" role="search" aria-label="Buscar pacientes">
+  <label class="sr-only" for="q">Buscar paciente por nombre, documento o teléfono</label>
+  <input id="q" name="q" type="search" value="{{ query }}" placeholder="Nombre, documento o teléfono" autocomplete="off">
+  <button class="button primary" type="submit">Buscar paciente</button>
+  <small class="search-hint">Escribe un dato del paciente y pulsa Buscar paciente.</small>
 </form>
 <div class="card table-wrap">
   <table>
@@ -21,7 +22,7 @@
           {% endif %}
         </td>
       </tr>
-      {% empty %}<tr><td colspan="4">No se encontraron pacientes.</td></tr>{% endfor %}
+      {% empty %}<tr><td colspan="4" class="patient-empty-cell">{% if query %}No encontramos pacientes con "{{ query }}". Revisa el dato e inténtalo otra vez.{% else %}Todavía no hay pacientes registrados.{% endif %} <a href="{% url 'patient_create' %}">Registrar paciente</a></td></tr>{% endfor %}
     </tbody>
   </table>
 </div>

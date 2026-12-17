@@ -10,7 +10,7 @@ from odontograms.constants import FDI_TEETH
 from odontograms.forms import OdontogramFindingForm
 from odontograms.models import OdontogramFinding
 from patients.models import Patient
-from patients.permissions import roles_required
+from patients.permissions import roles_required, visible_patients
 
 CLINICAL_ROLES = ("administrator", "dentist")
 
@@ -18,7 +18,7 @@ CLINICAL_ROLES = ("administrator", "dentist")
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def odontogram_detail(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     findings = OdontogramFinding.objects.filter(patient=patient).select_related("recorded_by")
     latest_by_tooth = {}
     for finding in findings:
@@ -72,7 +72,7 @@ def odontogram_detail(request, patient_pk):
 @login_required
 @roles_required(*CLINICAL_ROLES)
 def finding_create(request, patient_pk):
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     if request.method == "POST":
         form = OdontogramFindingForm(request.POST)
         if form.is_valid():
@@ -104,7 +104,7 @@ def finding_create(request, patient_pk):
 def odontogram_assistant(request, patient_pk):
     if request.method != "POST":
         return HttpResponseNotAllowed(["POST"])
-    patient = get_object_or_404(Patient, pk=patient_pk, is_active=True)
+    patient = get_object_or_404(visible_patients(request.user), pk=patient_pk)
     try:
         guidance = build_assistance(
             request.POST.get("tooth_number", ""),

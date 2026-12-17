@@ -2,6 +2,17 @@ from functools import wraps
 
 from django.core.exceptions import PermissionDenied
 
+from patients.models import Patient
+
+
+def visible_patients(user):
+    patients = Patient.objects.filter(is_active=True)
+    if user.is_superuser or user.role == "administrator":
+        return patients
+    if user.role == "dentist":
+        return patients.filter(assigned_dentists=user)
+    return patients
+
 
 def roles_required(*roles):
     def decorator(view_func):

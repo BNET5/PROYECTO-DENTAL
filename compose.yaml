@@ -18,16 +18,24 @@ services:
 
   db:
     image: postgres:17-alpine
+    command: ["docker-entrypoint.sh", "postgres"]
     environment:
-      POSTGRES_DB: ${DB_NAME:-sadir}
-      POSTGRES_USER: ${DB_USER:-sadir}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment}
+      POSTGRES_DB: ${POSTGRES_DB:-sadir}
+      POSTGRES_USER: ${DB_BOOTSTRAP_USER:-sadir_bootstrap}
+      POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?Set DB_BOOTSTRAP_PASSWORD in the environment}
+      DB_MIGRATOR_USER: ${DB_MIGRATOR_USER:-sadir_migrator}
+      DB_MIGRATOR_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in the environment}
+      DB_APP_USER: ${DB_APP_USER:-sadir_app}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in the environment}
+      DB_READONLY_USER: ${DB_READONLY_USER:-sadir_readonly}
+      DB_READONLY_PASSWORD: ${DB_READONLY_PASSWORD:?Set DB_READONLY_PASSWORD in the environment}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
     ports:
       - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-sadir} -d ${DB_NAME:-sadir}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_BOOTSTRAP_USER:-sadir_bootstrap} -d ${POSTGRES_DB:-sadir}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -35,15 +43,17 @@ services:
 
   web:
     build: .
+    command: ["python", "manage.py", "runserver", "0.0.0.0:8000"]
     environment: &sadir_environment
       DEBUG: "true"
       SECRET_KEY: ${SECRET_KEY:?Set SECRET_KEY in the environment}
       ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}
       CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-}
       DB_ENGINE: postgres
-      DB_NAME: ${DB_NAME:-sadir}
-      DB_USER: ${DB_USER:-sadir}
-      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the environment}
+      DB_NAME: ${POSTGRES_DB:-sadir}
+      DB_USER: ${DB_APP_USER:-sadir_app}
+      DB_PASSWORD: ${DB_APP_PASSWORD:?Set DB_APP_PASSWORD in the environment}
+      DB_SSLMODE: ${DB_SSLMODE:-prefer}
       DB_HOST: db
       DB_PORT: 5432
       WHATSAPP_API_VERSION: ${WHATSAPP_API_VERSION:-}
@@ -63,6 +73,8 @@ services:
       DEFAULT_FROM_EMAIL: ${DEFAULT_FROM_EMAIL:-SADiR <webmaster@localhost>}
       ROBOFLOW_API_KEY: ${ROBOFLOW_API_KEY:-}
       ROBOFLOW_MODEL_ID: ${ROBOFLOW_MODEL_ID:-}
+      RADIOGRAPH_AI_PROVIDER: ${RADIOGRAPH_AI_PROVIDER:-local}
+      YOLO_CONFIG_DIR: /tmp/ultralytics
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-sonnet-4-6}
       ANTHROPIC_VERSION: ${ANTHROPIC_VERSION:-2023-06-01}
@@ -80,6 +92,8 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
   worker:
@@ -95,7 +109,21 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
+
+  migrate:
+    build: .
+    command: python manage.py migrate --noinput
+    environment:
+      <<: *sadir_environment
+      DB_USER: ${DB_MIGRATOR_USER:-sadir_migrator}
+      DB_PASSWORD: ${DB_MIGRATOR_PASSWORD:?Set DB_MIGRATOR_PASSWORD in the environment}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
 
   pgadmin:
     image: dpage/pgadmin4:latest
