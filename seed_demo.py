@@ -25,6 +25,26 @@ user.first_name, user.last_name, user.email, user.role = "Juan", "Inofuentes", "
 user.is_active = True
 user.set_password(password)
 user.save()
+
+admin_password = os.environ.get("DEMO_VICTOR_PASSWORD")
+if admin_password:
+    demo_admin, _ = User.objects.get_or_create(
+        username="victor.hugo",
+        defaults={
+            "first_name": "Victor Hugo",
+            "last_name": "Cruz Amaru",
+            "email": "victor.hugo@example.invalid",
+            "role": "administrator",
+        },
+    )
+    demo_admin.first_name = "Victor Hugo"
+    demo_admin.last_name = "Cruz Amaru"
+    demo_admin.email = "victor.hugo@example.invalid"
+    demo_admin.role = "administrator"
+    demo_admin.is_active = True
+    demo_admin.set_password(admin_password)
+    demo_admin.save()
+
 creator = User.objects.filter(is_superuser=True).first() or user
 names = ["Ana", "Luis", "Maria", "Carlos", "Sofia", "Diego", "Valeria", "Mateo", "Camila", "Jose"]
 surnames = ["Quispe", "Mamani", "Flores", "Condori", "Rojas", "Choque", "Vargas", "Perez", "Lopez", "Cruz"]
