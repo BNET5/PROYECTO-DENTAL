@@ -32,17 +32,25 @@ base = timezone.localdate() + timedelta(days=1)
 
 for i in range(50):
     n = i + 1
-    patient, _ = Patient.objects.get_or_create(
-        document_number=f"PAC-{n:04d}",
-        defaults={
-            "first_name": names[i % len(names)],
-            "last_name": f"{surnames[(i * 3) % len(surnames)]} {surnames[(i * 7 + 2) % len(surnames)]}",
-            "phone": f"DEMO-{n:04d}",
-            "email": f"paciente{n:02d}@example.invalid",
-            "birth_date": date(1980 + i % 30, 1 + i % 12, 1 + i % 27),
-            "created_by": creator,
-        },
-    )
+    document_number = f"PAC-DEMO-CI-{n:04d}"
+    patient = Patient.objects.filter(document_number=document_number).first()
+    if patient is None:
+        patient = Patient.objects.filter(document_number=f"PAC-{n:04d}").first()
+        if patient is not None:
+            patient.document_number = document_number
+            patient.save(update_fields=("document_number", "updated_at"))
+    if patient is None:
+        patient, _ = Patient.objects.get_or_create(
+            document_number=document_number,
+            defaults={
+                "first_name": names[i % len(names)],
+                "last_name": f"{surnames[(i * 3) % len(surnames)]} {surnames[(i * 7 + 2) % len(surnames)]}",
+                "phone": f"DEMO-{n:04d}",
+                "email": f"paciente{n:02d}@example.invalid",
+                "birth_date": date(1980 + i % 30, 1 + i % 12, 1 + i % 27),
+                "created_by": creator,
+            },
+        )
     patient.phone = f"DEMO-{n:04d}"
     patient.save(update_fields=("phone",))
     patient.assigned_dentists.add(user)
@@ -99,10 +107,10 @@ for i in range(50):
     )
 
 print({
-    "demo_patients": Patient.objects.filter(document_number__startswith="PAC-").count(),
-    "demo_records": MedicalRecord.objects.filter(patient__document_number__startswith="PAC-").count(),
-    "demo_appointments": Appointment.objects.filter(patient__document_number__startswith="PAC-").count(),
-    "demo_treatments": Treatment.objects.filter(patient__document_number__startswith="PAC-").count(),
-    "demo_findings": OdontogramFinding.objects.filter(patient__document_number__startswith="PAC-").count(),
+    "demo_patients": Patient.objects.filter(document_number__startswith="PAC-DEMO-CI-").count(),
+    "demo_records": MedicalRecord.objects.filter(patient__document_number__startswith="PAC-DEMO-CI-").count(),
+    "demo_appointments": Appointment.objects.filter(patient__document_number__startswith="PAC-DEMO-CI-").count(),
+    "demo_treatments": Treatment.objects.filter(patient__document_number__startswith="PAC-DEMO-CI-").count(),
+    "demo_findings": OdontogramFinding.objects.filter(patient__document_number__startswith="PAC-DEMO-CI-").count(),
 })
 
