@@ -6,6 +6,8 @@ import django
 django.setup()
 
 from django.utils import timezone
+from django.contrib.auth.models import Permission
+from django.db.models import Q
 from accounts.models import User
 from patients.models import Patient
 from medical_records.models import MedicalRecord
@@ -42,8 +44,16 @@ if admin_password:
     demo_admin.email = "victor.hugo@example.invalid"
     demo_admin.role = "administrator"
     demo_admin.is_active = True
+    demo_admin.is_staff = True
     demo_admin.set_password(admin_password)
     demo_admin.save()
+    demo_admin.user_permissions.set(
+        Permission.objects.filter(
+            Q(codename__startswith="view_")
+            | Q(codename__startswith="add_")
+            | Q(codename__startswith="change_")
+        )
+    )
 
 creator = User.objects.filter(is_superuser=True).first() or user
 names = ["Ana", "Luis", "Maria", "Carlos", "Sofia", "Diego", "Valeria", "Mateo", "Camila", "Jose"]
