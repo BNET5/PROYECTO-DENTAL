@@ -7,6 +7,7 @@ class PatientForm(forms.ModelForm):
     class Meta:
         model = Patient
         fields = ("first_name", "last_name", "document_number", "phone", "email", "birth_date")
+        labels = {"document_number": "CI / documento"}
         widgets = {
             "birth_date": forms.DateInput(attrs={"type": "date"}),
         }
